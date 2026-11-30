@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v040/regression"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v050/regression"))
 PAGES = {
     "overview": ("Genel Bakış", "Overview"),
     "datasets": ("Veri Setleri", "Datasets"),
@@ -17,7 +17,7 @@ PAGES = {
     "optimization": ("Bayes Optimizasyonu", "Bayesian Optimization"),
     "live": ("Canlı Tespit", "Live Detection"),
     "lab": ("Bot Laboratuvarı", "Bot Lab"),
-    "about": ("Proje Hakkında", "About"),
+    "about": ("MouseGuard ML", "MouseGuard ML"),
 }
 
 
@@ -28,6 +28,10 @@ def route(page, key, lang="tr", theme="dark"):
     ).to_be_visible(timeout=15000)
     expect(page.locator(".research-top")).to_have_attribute("data-mode", theme)
     has_archive = not os.getenv("MOUSEGUARD_QA_NO_RAW")
+    if key == "datasets":
+        expect(
+            page.frame_locator("iframe").first.locator(".mg-feature-table")
+        ).to_be_visible()
     if (
         key in ("live", "lab")
         or has_archive
@@ -72,31 +76,53 @@ def screenshot(page, name):
 
 def interactions(page, sent):
     route(page, "datasets")
+    table = page.frame_locator("iframe").first
+    expect(table.locator("tbody tr")).to_have_count(10)
+    table.get_by_role("button", name="Sonraki sayfa").click()
+    expect(
+        table.get_by_role("button", name="Satırı incele 11", exact=True)
+    ).to_be_visible()
+    sort = table.get_by_role("button", name="Hareket sayısı", exact=True)
+    sort.press("Enter")
+    expect(table.locator("th[aria-sort=ascending]")).to_contain_text("Hareket")
+    sort.press("Enter")
+    expect(table.locator("th[aria-sort=descending]")).to_contain_text("Hareket")
     search = page.get_by_role("textbox", name="Sınıf, sıra veya özellik değeri ara")
     expect(search).to_have_css("background-color", "rgb(27, 27, 31)")
-    page.get_by_role("textbox", name="Sınıf, sıra veya özellik değeri ara").fill(
-        "advanced_bot"
-    )
-    page.get_by_role("textbox", name="Sınıf, sıra veya özellik değeri ara").press(
-        "Enter"
-    )
-    expect(page.get_by_text("3.127 / 8.223 sonuç", exact=True)).to_be_visible()
-    expect(
-        page.locator(".research-table td").filter(has_text="Gelişmiş bot").first
-    ).to_be_visible()
+    search.fill("advanced_bot")
+    search.press("Enter")
+    expect(table.locator(".mg-page-footer p")).to_have_text("1–10 / 3.127")
+    expect(table.locator(".mg-class-tag").first).to_have_text("Gelişmiş bot")
+    page.get_by_role("button", name="Gelişmiş bot", exact=True).click()
+    expect(page.get_by_role("heading", name="Sonuç yok")).to_be_visible()
+    page.get_by_role("button", name="Gelişmiş bot", exact=True).click()
+    expect(table.locator("tbody tr")).to_have_count(10)
     page.get_by_role("tab", name="Korelasyon", exact=True).click()
     expect(
         page.get_by_role("tabpanel", name="Korelasyon").locator(".js-plotly-plot")
     ).to_be_visible()
-    page.get_by_role("tab", name="Özellik tablosu", exact=True).click()
-    page.get_by_role("button", name="Satırın yörüngesini aç").click()
+    page.get_by_role("tab", name="Veri tablosu", exact=True).click()
+    row = table.locator(".mg-row-link").first
+    row_id = row.get_attribute("data-row")
+    row.press("Enter")
+    expect(table.locator(".mg-record-values dd")).to_have_count(8)
+    table.get_by_role("button", name="Satırın yörüngesini aç").click()
     expect(
         page.get_by_role("heading", name="Yörünge Analizi", exact=True)
     ).to_be_visible()
-    route(page, "trajectories")
+    workbench = page.frame_locator("iframe").first
+    advanced = workbench.locator(".slot[data-label=advanced_bot] select")
+    expect(advanced).to_have_value(row_id)
+    alternatives = advanced.locator("option").evaluate_all(
+        "options => options.slice(0, 2).map(el => el.value)"
+    )
+    other = next(value for value in alternatives if value != row_id)
+    advanced.select_option(other)
+    expect(advanced).to_have_value(other)
     expect(page.locator("[data-testid='stExpander'] summary").first).to_have_css(
         "background-color", "rgb(27, 27, 31)"
     )
+    route(page, "trajectories")
     workbench = page.frame_locator("iframe").first
     expect(workbench.locator(".slot")).to_have_count(3)
     workbench.get_by_role("button", name="Oynat", exact=True).click()
@@ -132,6 +158,18 @@ def interactions(page, sent):
     expect(inspection).to_be_visible()
     workbench.get_by_role("button", name="Tam ekran incele").click()
     expect(inspection).to_have_count(0)
+    route(page, "segmentation")
+    controls = page.get_by_test_id("stSelectbox")
+    first = controls.nth(1).inner_text()
+    bar = page.locator(".barlayer .trace.bars").first.locator(".point path").nth(1)
+    box = bar.bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(controls.nth(1)).not_to_have_text(first)
+    expect(
+        page.frame_locator("iframe").first.get_by_role(
+            "heading", name="Seçilen segment"
+        )
+    ).to_be_visible()
     route(page, "live", "en")
     live = page.frame_locator("iframe").first
     live.get_by_role("button", name="Start recording").click()
@@ -236,9 +274,8 @@ def main():
             page.set_viewport_size({"width": width, "height": height})
             for key in PAGES:
                 route(page, key)
-                assert page.evaluate(
-                    "document.documentElement.scrollWidth <= window.innerWidth"
-                ), (width, key)
+                assert page.evaluate("""() => [...document.querySelectorAll('.stApp, .stMain')]
+                    .every(e => e.scrollWidth <= e.clientWidth + 1)"""), (width, key)
                 screenshot(page, f"{width}-{key}")
         page.goto(URL)
         expect(page.locator(".research-top")).to_have_attribute("data-language", "tr")

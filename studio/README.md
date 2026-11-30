@@ -1,4 +1,4 @@
-# MouseGuard ML · Research Studio v0.4.0
+# MouseGuard ML · Research Studio v0.5.0
 
 MouseGuard ML, projeyi tanıtan bir karşılama sayfası ve ayrı bir araştırma stüdyosu sunar. Studio, yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
 
@@ -18,7 +18,9 @@ python -m venv .venv
 
 Yayımlanmış 21 CSV ile toplu deney sayıları doğrudan depodan okunur. Yerel olay dosyaları, segment manifestleri ve satır eşleştirme metadata'sı [veri hazırlama rehberine](../dataset_metadata/README.md) göre oluşturulur. Ayrı bir veri çalışma ağacınız varsa `MOUSEGUARD_RESEARCH_DIR` değişkenini onun köküne ayarlayın. Modern oynatıcı her CSV'yi manifestiyle özet, sıra, hareket sayısı ve etiket üzerinden eşleştirir. Windows Git satır sonlarını dönüştürdüyse özellik dosyası yayımlanan LF biçiminde doğrulanır. Hareketler kaynak koordinatlarını ve zamanlarını kullanır. Kaynak saati veya konumu eksik bir tıklama için işaret çizilmez.
 
-Özgün Faz 1 tabloları ve oynatıcısı ayrı kontrollerden açılır. Eski ham kaynak için `MOUSEGUARD_DATA_DIR` kullanılabilir. Canlı tespit alanında iki tarayıcı testi vardır. Dört hedef testinin üst sınırı 30, kutucuk testinin üst sınırı 60 saniyedir. Kayıt tarayıcı belleğinde başlar. Kullanıcı isterse JSON indirir veya kaydı geçerli Studio oturumunun belleğine gönderir. Bot Laboratuvarı'nın üç geometrik senaryosu Canvas içinde çalışır.
+Veri Setleri, Yörünge Analizi ve Segmentasyon ortak deney ve ayrım seçicilerini kullanır. İki fazın kaynak bilgisi metadata'da korunur. Phase 1 kayıtlarında tıklama zamanları eksik olduğu için Tıklama deneyi Phase 2'den oluşur. Veri tablosu bir seferde 10 satır gösterir. Sütun başlıkları sıralamayı, sıra düğmesi sekiz değeri ve yerel arşiv bağlıysa doğrulanmış yörüngeyi açar. Mobilde bütün değerler satır detayında okunabilir. Segmentasyon zaman çizelgesinden kabul edilen bir pencereye tıklamak, seçili segmenti özgün oturumun yanında açar. Klavye ile erişilen Segment seçicisi de aynı kaydı açar.
+
+Canlı Tespit'te dört hedef testinin üst sınırı 30, kutucuk testinin üst sınırı 60 saniyedir. Kayıt tarayıcı belleğinde başlar. Kullanıcı isterse JSON indirir veya kaydı geçerli Studio oturumunun belleğine gönderir. Bot Laboratuvarı'nın üç yerel, geometrik senaryosu Canvas içinde çalışır.
 
 ## Yörünge önizlemeleri
 
@@ -46,6 +48,8 @@ Giriş dosyası `studio/app.py`, bağımlılıklar `studio/requirements.txt`, Py
 
 Özellik CSV'leri Web Bot Detection Dataset'in CC BY-NC-SA 2.0 uyarlamasıdır. [Tam veri atfı ve lisans](../dataset_metadata/README.md#veri-atfı-ve-lisansı). Manrope, SIL Open Font License 1.1 kapsamında yerel yazı tipi dosyalarıyla sunulur. [Manrope lisansı](assets/OFL-Manrope.txt)
 
+Proje Hakkında ekranındaki teknoloji ikonları [Simple Icons 15.21.0](https://www.npmjs.com/package/simple-icons/v/15.21.0) paketinden gelir. SVG seti CC0 kapsamında dağıtılır. Marka hakları ilgili sahiplerine aittir. [Simple Icons lisansı](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
+
 ## Kontroller
 
 ```powershell
@@ -56,4 +60,4 @@ node --test studio/tests/geometry.test.mjs
 .\.venv\Scripts\python.exe -B studio/tests/browser_check.py
 ```
 
-Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` karşılama sayfası ve Studio'nun iki temada tam çözünürlüklü görsellerini `.venv/studio-qa-v040/` altında kaydeder. `browser_check.py` mevcut araştırma ve kayıt akışlarını sınar. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham kayıt olmadan çalışan dokuz Studio sayfasını sınamak için regresyon kontrolünde `MOUSEGUARD_QA_NO_RAW=1` kullanın.
+Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` masaüstü ekran görüntülerini ve mobil satır detayını `.venv/studio-qa-v050/` altında kaydeder. `browser_check.py` dokuz ekranı dört çözünürlükte açar, araştırma ve kayıt akışlarını sınar ve tam sayfa görüntülerini `regression/` altında saklar. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham kayıt olmadan çalışan dokuz Studio sayfasını sınamak için regresyon kontrolünde `MOUSEGUARD_QA_NO_RAW=1` kullanın.

@@ -1,4 +1,4 @@
-"""Chrome acceptance and full-resolution visual QA for v0.4.0."""
+"""Chrome acceptance and full-resolution visual QA for v0.5.0."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v040"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v050"))
 HERO = {
     "tr": "Her hareketin bir karakteri vardır.",
     "en": "Every movement has a character.",
@@ -121,6 +121,11 @@ def handset(browser):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     route(page, "dark", "tr", "datasets")
     visible_class_labels(page, "İnsan")
+    table = page.frame_locator("iframe").first
+    expect(table.locator("tbody td:visible")).to_have_count(20)
+    table.locator(".mg-row-link").first.tap()
+    expect(table.locator(".mg-record-values dd:visible")).to_have_count(8)
+    shot(page, "dataset-record-dark-390x844", full=True)
     nav = page.get_by_role("navigation", name="Stüdyo sayfaları")
     expect(nav).to_be_hidden()
     control = page.get_by_role("button", name="Kenar menüyü değiştir")
@@ -144,14 +149,11 @@ def handset(browser):
 
 
 def visible_class_labels(page, first_label):
-    select = page.get_by_test_id("stMultiSelect").first
-    tag = select.locator('[data-baseweb="tag"] > span[title]').first
+    select = page.locator(".st-key-selected-classes")
+    tag = select.get_by_role("button", name=first_label, exact=True)
     expect(tag).to_have_text(first_label)
     assert tag.evaluate(
-        "e => e.clientWidth >= e.scrollWidth && getComputedStyle(e).textOverflow === 'clip'"
-    )
-    expect(select.get_by_role("combobox")).to_have_css(
-        "background-color", "rgba(0, 0, 0, 0)"
+        "e => e.clientWidth >= e.scrollWidth && e.getBoundingClientRect().right <= innerWidth"
     )
 
 
@@ -182,6 +184,15 @@ def main():
                     width,
                     canvas_right,
                 )
+                boards = page.frame_locator("iframe").first.locator(".board")
+                assert boards.count() == 3
+                for board in boards.all():
+                    bounds = board.bounding_box()
+                    assert bounds["y"] + bounds["height"] <= height, (
+                        theme,
+                        height,
+                        bounds,
+                    )
                 shot(page, f"studio-{theme}-{width}x{height}")
                 route(page, theme, lang, "overview")
                 expect(page.locator(".research-summary dd")).to_have_count(5)
@@ -192,6 +203,25 @@ def main():
                 shot(page, f"overview-{theme}-{width}x{height}")
                 route(page, theme, lang, "datasets")
                 visible_class_labels(page, "İnsan" if lang == "tr" else "Human")
+                group = page.locator(".st-key-experiment-controls")
+                selected = group.locator('button[kind="segmented_controlActive"]').first
+                unselected = group.locator('button[kind="segmented_control"]').first
+                assert selected.evaluate(
+                    "e => getComputedStyle(e).borderColor"
+                ) != unselected.evaluate("e => getComputedStyle(e).borderColor")
+                table = page.frame_locator("iframe").first.locator(".mg-feature-table")
+                expect(table.locator("tbody td:visible")).to_have_count(100)
+                assert table.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+                shot(page, f"datasets-{theme}-{width}x{height}")
+                route(page, theme, lang, "about")
+                for handle in (".eda", ".ilhan"):
+                    expect(
+                        page.locator(".research-people").locator(handle)
+                    ).to_be_visible()
+                expect(page.locator(".project-workflow li")).to_have_count(4)
+                method = page.get_by_test_id("stExpander").bounding_box()
+                assert method["y"] + method["height"] <= height, method
+                shot(page, f"about-{theme}-{width}x{height}")
 
         page.set_viewport_size({"width": 820, "height": 1180})
         route(page, "light", "en")
@@ -211,7 +241,7 @@ def main():
         assert not errors, errors
         result = {
             "landing_desktop_viewports": desktop_widths,
-            "png_count": 18,
+            "png_count": len(list(OUTPUT.glob("*.png"))),
             "checks": [
                 "hero motion",
                 "reduced motion",
