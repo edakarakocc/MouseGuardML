@@ -19,7 +19,9 @@
 .stApp [data-testid="stButton"] button:hover { color:var(--accent); border-color:var(--accent); }
 .stApp [data-testid="stButton"] button[kind="primary"] { background:var(--primary); border-color:var(--primary); }
 .stApp [data-testid="stButton"] button[kind="primary"] p { color:#fff; }
-.stApp [data-baseweb="base-input"], .stApp input { color:var(--ink); background-color:var(--surface); }
+.stApp [data-baseweb="base-input"] { color:var(--ink); background-color:var(--surface); }
+.stApp input { color:var(--ink); }
+.stApp [data-baseweb="select"] input { background:transparent; }
 .stApp input::placeholder { color:var(--muted); }
 .stApp :is([data-testid="stTextInput"],[data-testid="stNumberInput"]) :is([data-baseweb],input,button) {
   color:var(--ink); background-color:var(--surface) !important;
@@ -107,4 +109,6 @@
   .research-summary dl div:nth-child(4) { padding-left:0; }
   .st-key-trace-filters [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
   .st-key-trace-filters [data-testid="stColumn"] { flex:1 1 30%; min-width:96px; }
+  .st-key-trace-filters [data-baseweb="select"] > div > div:first-child { padding-inline:7px; }
+  .st-key-trace-filters [data-baseweb="select"] svg { width:14px; height:14px; }
 }

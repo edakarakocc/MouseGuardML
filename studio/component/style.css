@@ -131,3 +131,8 @@ output { color: var(--muted); font-variant-numeric: tabular-nums; }
   .toolbar :is(button,select) { min-height:37px; }
   .viewing { margin-inline-start:0; }
 }
+@media (min-width:611px) and (max-width:860px) {
+  .slots[style*="--count: 3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .slots[style*="--count: 3"] .plots { grid-template-columns:minmax(0,1fr); }
+  .slots[style*="--count: 3"] .plots figure + figure { border-left:0; border-top:1px solid var(--line); }
+}

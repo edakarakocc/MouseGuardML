@@ -1,4 +1,4 @@
-"""Chrome acceptance and full-resolution visual QA for v0.3.0."""
+"""Chrome acceptance and full-resolution visual QA for v0.4.0."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v030"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v040"))
 HERO = {
     "tr": "Her hareketin bir karakteri vardır.",
     "en": "Every movement has a character.",
@@ -102,14 +102,10 @@ def desktop(page):
     expect(
         page.frame_locator("iframe").first.get_by_role("button", name="Kaydı başlat")
     ).to_be_visible()
-    page.get_by_role("link", name="Sunum modu", exact=True).click()
-    ready(page, "presentation")
-    expect(page.locator(".mg-sidebar")).to_have_count(0)
-    page.get_by_role("heading", name="Canlı Tespit", exact=True).click()
-    page.keyboard.press("ArrowLeft")
+    expect(page.get_by_role("link", name="Sunum modu")).to_have_count(0)
     expect(
-        page.get_by_role("heading", name="Model Karşılaştırma", exact=True)
-    ).to_be_visible()
+        page.locator(".research-top").get_by_role("button", name="Tam ekran")
+    ).to_have_count(0)
 
 
 def handset(browser):
@@ -124,6 +120,7 @@ def handset(browser):
     shot(page, "landing-dark-390x844")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     route(page, "dark", "tr", "datasets")
+    visible_class_labels(page, "İnsan")
     nav = page.get_by_role("navigation", name="Stüdyo sayfaları")
     expect(nav).to_be_hidden()
     control = page.get_by_role("button", name="Kenar menüyü değiştir")
@@ -141,7 +138,21 @@ def handset(browser):
     expect(page.get_by_role("heading", name="Canlı Tespit", exact=True)).to_be_visible()
     expect(nav).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    route(page, "light", "en", "datasets")
+    visible_class_labels(page, "Human")
     page.close()
+
+
+def visible_class_labels(page, first_label):
+    select = page.get_by_test_id("stMultiSelect").first
+    tag = select.locator('[data-baseweb="tag"] > span[title]').first
+    expect(tag).to_have_text(first_label)
+    assert tag.evaluate(
+        "e => e.clientWidth >= e.scrollWidth && getComputedStyle(e).textOverflow === 'clip'"
+    )
+    expect(select.get_by_role("combobox")).to_have_css(
+        "background-color", "rgba(0, 0, 0, 0)"
+    )
 
 
 def main():
@@ -172,6 +183,16 @@ def main():
                     canvas_right,
                 )
                 shot(page, f"studio-{theme}-{width}x{height}")
+                route(page, theme, lang, "overview")
+                expect(page.locator(".research-summary dd")).to_have_count(5)
+                expect(page.locator(".split-bar span")).to_have_count(3)
+                expect(
+                    page.frame_locator("iframe").first.locator(".slot")
+                ).to_have_count(3)
+                shot(page, f"overview-{theme}-{width}x{height}")
+                route(page, theme, lang, "datasets")
+                visible_class_labels(page, "İnsan" if lang == "tr" else "Human")
+
         page.set_viewport_size({"width": 820, "height": 1180})
         route(page, "light", "en")
         shot(page, "landing-light-820x1180")
@@ -190,7 +211,7 @@ def main():
         assert not errors, errors
         result = {
             "landing_desktop_viewports": desktop_widths,
-            "png_count": 14,
+            "png_count": 18,
             "checks": [
                 "hero motion",
                 "reduced motion",
@@ -198,7 +219,7 @@ def main():
                 "mobile drawer",
                 "language and theme persistence",
                 "live entry",
-                "presentation navigation",
+                "layout width and visible class labels",
             ],
         }
         (OUTPUT / "portal-results.json").write_text(

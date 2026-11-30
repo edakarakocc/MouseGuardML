@@ -7,9 +7,9 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v030/regression"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v040/regression"))
 PAGES = {
-    "overview": ("Fare hareketinden davranışa", "From mouse movement to behaviour"),
+    "overview": ("Genel Bakış", "Overview"),
     "datasets": ("Veri Setleri", "Datasets"),
     "trajectories": ("Yörünge Analizi", "Trajectory Analysis"),
     "segmentation": ("Segmentasyon", "Segmentation"),
@@ -21,8 +21,8 @@ PAGES = {
 }
 
 
-def route(page, key, lang="tr", theme="dark", present=0):
-    page.goto(f"{URL}/?page={key}&lang={lang}&theme={theme}&present={present}")
+def route(page, key, lang="tr", theme="dark"):
+    page.goto(f"{URL}/?page={key}&lang={lang}&theme={theme}")
     expect(
         page.get_by_role("heading", name=PAGES[key][lang == "en"], exact=True)
     ).to_be_visible(timeout=15000)
@@ -116,10 +116,22 @@ def interactions(page, sent):
     stats["websocket_frames"] = len(sent) - baseline
     assert stats["websocket_frames"] == 0
     workbench.get_by_role("button", name="Duraklat").click()
-    workbench.get_by_role("slider", name="Zaman çizelgesi").press("End")
+    timeline = workbench.get_by_role("slider", name="Zaman çizelgesi")
+    workbench.get_by_role("button", name="Başa dön").click()
+    expect(timeline).to_have_value("0")
+    workbench.get_by_role("button", name="İleri sar").click()
+    expect(timeline).to_have_value("5")
+    workbench.get_by_role("button", name="Geri sar").click()
+    expect(timeline).to_have_value("0")
+    timeline.press("End")
     workbench.get_by_label("Görünüm").select_option("density")
     workbench.get_by_role("button", name="Yakınlaştır").click()
     workbench.get_by_role("button", name="Görünümü sıfırla").click()
+    workbench.get_by_role("button", name="Tam ekran incele").click()
+    inspection = workbench.locator(".shell:is(:fullscreen, .expanded)")
+    expect(inspection).to_be_visible()
+    workbench.get_by_role("button", name="Tam ekran incele").click()
+    expect(inspection).to_have_count(0)
     route(page, "live", "en")
     live = page.frame_locator("iframe").first
     live.get_by_role("button", name="Start recording").click()
@@ -169,13 +181,6 @@ def interactions(page, sent):
     for i in range(1, 5):
         live.get_by_role("button", name=f"Target {i} / 4").click()
     expect(live.get_by_role("status")).to_have_text("Four targets completed.")
-    route(page, "overview", "en", "dark", present=1)
-    page.get_by_role("heading", name=PAGES["overview"][1], exact=True).click()
-    page.keyboard.press("ArrowRight")
-    expect(page.get_by_role("heading", name="Datasets", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Fullscreen", exact=True).click()
-    assert page.evaluate("Boolean(document.fullscreenElement)")
-    page.evaluate("document.exitFullscreen()")
     route(page, "models")
     expect(
         page.get_by_text("Henüz doğrulanmış deney sonucu yok.", exact=False)
@@ -229,7 +234,7 @@ def main():
                 screenshot(page, f"{theme}-{key}")
         for width, height in ((1920, 1080), (820, 1180), (390, 844)):
             page.set_viewport_size({"width": width, "height": height})
-            for key in ("overview", "datasets", "trajectories", "segmentation", "live"):
+            for key in PAGES:
                 route(page, key)
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
@@ -249,7 +254,7 @@ def main():
         expect(page.locator(".research-top")).to_have_attribute("data-language", "en")
         assert not errors, errors
         result = {
-            "screenshots": 33,
+            "screenshots": 45,
             "viewport_widths": [390, 820, 1366, 1920],
             "playback": stats,
         }
