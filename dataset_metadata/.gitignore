@@ -1,0 +1,6 @@
+*
+!.gitignore
+!.gitattributes
+!README.md
+!feature_schema.json
+!dataset_summary.csv
