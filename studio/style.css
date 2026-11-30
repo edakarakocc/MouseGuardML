@@ -21,6 +21,12 @@
 .stApp [data-testid="stButton"] button[kind="primary"] p { color:#fff; }
 .stApp [data-baseweb="base-input"], .stApp input { color:var(--ink); background-color:var(--surface); }
 .stApp input::placeholder { color:var(--muted); }
+.stApp :is([data-testid="stTextInput"],[data-testid="stNumberInput"]) :is([data-baseweb],input,button) {
+  color:var(--ink); background-color:var(--surface) !important;
+}
+.stApp [data-testid="stExpander"] details > summary { color:var(--ink); background-color:var(--surface) !important; }
+.stApp [data-testid="stExpander"] details > summary:hover { background-color:var(--soft) !important; }
+.stApp [data-testid="stExpander"] summary svg { color:var(--muted); }
 .stApp [data-baseweb="select"] svg { color:var(--muted); fill:currentColor; }
 .stApp [data-baseweb="popover"] [role="listbox"] { background:var(--surface); color:var(--ink); }
 .stApp [data-baseweb="tag"] { background:var(--soft); color:var(--ink); }

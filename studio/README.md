@@ -1,41 +1,54 @@
-# MouseGuard ML Studio v0.1.0
+# MouseGuard ML · Research Studio v0.2.0
 
-Studio, Faz 1 özellik tablolarını okur ve orijinal fare kayıtlarını tarayıcıda oynatır. Eda’nın akademik notebook’ları ayrı kalır. Studio bu notebook’ları yürütmez, model eğitmez ve canlı sınıf tahmini üretmez.
+Streamlit ile çalışan araştırma arayüzü yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
 
-## Yerel çalıştırma
+## Başlatma
 
-Proje kökünde Python 3.12 ile çalıştırın.
+Proje kökünde Python 3.12 kullanın.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r studio\requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run studio/app.py --server.address 127.0.0.1
+.\.venv\Scripts\python.exe -m streamlit run studio/app.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-Varsayılan adres [127.0.0.1:8501](http://127.0.0.1:8501). Studio `prepared_data/` altındaki CSV’leri salt okunur açar.
+[Studio’yu açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. Sunum modunda sağ ve sol ok tuşlarıyla altı ekran arasında geçilir. Tam ekran düğmesi tarayıcı desteği gerektirir.
 
-## Faz 1 kaynağı
+## Veriler ve kayıtlar
 
-[M4D veri seti sayfasından](https://m4d.iti.gr/web-bot-detection-dataset/) resmî arşivi edinip lisansı inceleyin. Studio için `phase1/annotations/` ve `phase1/data/mouse_movements/` yeterlidir. Bu iki dizini mevcut `web_bot_detection_dataset/` Git dışlama kuralı altında, `phase1/` yapısını koruyarak açın. Dilerseniz `MOUSEGUARD_DATA_DIR` değişkenini `phase1` dizinini içeren ayrı bir yerel dizine ayarlayın. Ham arşiv, ham kayıtlar ve oturum kimliği listeleri Studio dalına eklenmemelidir.
+Yayımlanmış 21 CSV ile toplu deney sayıları doğrudan depodan okunur. Yerel olay dosyaları, segment manifestleri ve satır eşleştirme metadata'sı [veri hazırlama rehberine](../dataset_metadata/README.md) göre oluşturulur. Ayrı bir veri çalışma ağacınız varsa `MOUSEGUARD_RESEARCH_DIR` değişkenini onun köküne ayarlayın. Modern oynatıcı her CSV'yi manifestiyle özet, sıra, hareket sayısı ve etiket üzerinden eşleştirir. Windows Git satır sonlarını dönüştürdüyse özellik dosyası yayımlanan LF biçiminde doğrulanır. Hareketler kaynak koordinatlarını ve zamanlarını kullanır. Kaynak saati veya konumu eksik bir tıklama için işaret çizilmez.
 
-Eşleştirme aşamasında ileri düzey grup önce okunur ve her ayrımda anotasyonların ilk kimlik sırası korunur. CSV sırası, sınıfı, hareket sayısı, ilk-son zaman farkı ve sol/sağ tıklama sayısı birlikte denetlenir. Ayrım içindeki ham kanıt benzersiz olmalıdır. Eşleşmeyen satırların kimliği gizlenir. Veri yoksa CSV grafikleri, canlı kayıt ve sentetik senaryolar çalışır.
+Özgün Faz 1 tabloları ve oynatıcısı ayrı kontrollerden açılır. Eski ham kaynak için `MOUSEGUARD_DATA_DIR` kullanılabilir. Canlı tespit alanında iki tarayıcı testi vardır. Dört hedef testinin üst sınırı 30, kutucuk testinin üst sınırı 60 saniyedir. Kayıt tarayıcı belleğinde başlar. Kullanıcı isterse JSON indirir veya kaydı geçerli Studio oturumunun belleğine gönderir. Bot Laboratuvarı'nın üç geometrik senaryosu Canvas içinde çalışır.
 
-Faz 1 kaynağı zaman damgası birimini belirtmez. Görsel oynatıcı 1× hızda saniyede 1.000 kaynak birimi kullanır. Pozitif aralıklar ve nokta sırası korunur. Geri giden fark görsel saatte beklemesiz geçiş olarak gösterilir. Arşiv tıklamalarının ayrı zamanı ve koordinatı olmadığından işaretler bir önceki doğrulanabilen hareket noktasına bağlanır. Hız değerleri sadece görsel analiz içindir.
+## Sonuç dosyalarını bağlama
+
+`MOUSEGUARD_MODEL_RESULTS` değişkeni yerel UTF-8 JSON dosyasını gösterir. Kök nesne `schema: 1` ve `runs` listesini içerir. Her öğe aşağıdaki alanları kullanır.
+
+| Alan | İçerik |
+|---|---|
+| `dataset` | CSV klasör adı, örneğin `v3_window_5s` |
+| `algorithm` | Random Forest, Decision Tree, Logistic Regression, SVM veya KNN |
+| `split` | `train`, `validation` veya `test` |
+| `metrics` | Ölçülmüş `accuracy`, `macro_f1`, `precision`, `recall`, `roc_auc` veya `training_seconds` alanları |
+| `confusion` | İsteğe bağlı `labels` ve `counts`. Üç özgün sınıf etiketi ve bu sıraya göre 3×3 tam sayı matrisi. Satırlar gerçek, sütunlar tahmin edilen sınıftır. |
+
+`MOUSEGUARD_OPTUNA_RESULTS` için kök nesne `schema: 1` ve `studies` listesidir. Her çalışma `dataset`, `algorithm`, `metric`, `direction` (`maximize` veya `minimize`) ve `trials` alanlarını içerir. Her tamamlanmış deneme benzersiz `number`, sayısal `value` ve `params` nesnesi taşır. İsteğe bağlı `parameter_importance` alanı parametre adlarını 0–1 önem değerleriyle eşleştirir. `before` ve `after` ölçüm nesneleri, yukarıdaki metrik şemasını kullanır.
+
+Önceki `MOUSEGUARD_MODEL_REPORT` şeması ve salt okunur `MOUSEGUARD_MODEL_ARTIFACT` bilgisi Model Karşılaştırma ekranında desteklenir. Gelecekteki canlı model bağlantısının giriş noktası `traces.read_browser_recording` ile doğrulanmış `Trace` nesnesidir. Koordinatlar test alanına, zaman damgaları kaydın başlangıcına görelidir. Canlı ekranda model bağlantısı bekleniyorsa yalnızca kayıt ve oynatma kontrolleri gösterilir.
 
 ## Community Cloud
 
-Giriş dosyası `studio/app.py`, bağımlılıklar `studio/requirements.txt`, Python 3.12. Uygulama repo kökünden çalışır ve Canvas bileşeni derleme adımı gerektirmez. Ham veri olmadan yayınlanan ortamda dosya tabanlı ham oturum oynatma kapalı kalır. Kamuya açık dağıtım bu çalışma kapsamında başlatılmadı. [Community Cloud dosya yerleşimi](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
+Giriş dosyası `studio/app.py`, bağımlılıklar `studio/requirements.txt`, Python 3.12. Sürüm deposundaki araştırma CSV'leri ve toplu sayılar doğrudan görüntülenir. Yerel arşivi olmayan ortamda yörünge ve segment ekranları kaynak durumunu bildirir. Model raporları isteğe bağlıdır. [Streamlit dosya yerleşimi](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
 
-## Model Analytics sözleşmesi
-
-`MOUSEGUARD_MODEL_REPORT` isteğe bağlı yerel JSON yolu. Şema 1, `model`, `version`, `split` ve ölçülmüş `metrics` alanlarını bekler. Desteklenen metrikler `accuracy`, `macro_f1` ve `roc_auc`. İsteğe bağlı `confusion` alanı, sütun ve satır sırasını tanımlayan `labels` listesi ve negatif olmayan tam sayılardan oluşan 3×3 `counts` tablosu içerir. `MOUSEGUARD_MODEL_ARTIFACT` ayarlanırsa Studio yalnızca dosyanın adını, boyutunu ve SHA-256 özetini gösterir. Artefakt çalıştırılmaz.
+Özellik CSV'leri Web Bot Detection Dataset'in CC BY-NC-SA 2.0 uyarlamasıdır. [Tam veri atfı ve lisans](../dataset_metadata/README.md#veri-atfı-ve-lisansı). Manrope, SIL Open Font License 1.1 kapsamında yerel yazı tipi dosyalarıyla sunulur. [Manrope lisansı](assets/OFL-Manrope.txt)
 
 ## Kontroller
 
 ```powershell
 $env:PYTHONPATH='studio'
-.\.venv\Scripts\python.exe -B -m unittest discover -s studio/tests
+.\.venv\Scripts\python.exe -B -m unittest discover -s studio/tests -v
 node --test studio/tests/geometry.test.mjs
+.\.venv\Scripts\python.exe -B studio/tests/browser_check.py
 ```
 
-Tarayıcı kontrolü için yerel uygulamayı başlatın, doğrulanmış Faz 1 kaynağını bağlayın ve QA ortamına Playwright kurun. `python -B studio/tests/browser_check.py` Chrome ile sayfaları ve etkileşimleri sınar. Ekran görüntüleri ve cihaz-özel performans çıktısı varsayılan olarak Git dışında kalan `.venv/studio-qa/` dizinine yazılır.
+Tarayıcı kontrolü Playwright ve Chrome gerektirir. Varsayılan adres 8502 ve ekran görüntüsü dizini `.venv/studio-qa-v020/` değerleridir. `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirilebilir. Ham kayıt olmadan çalışan dokuz sayfayı sınamak için `MOUSEGUARD_QA_NO_RAW=1` kullanın.

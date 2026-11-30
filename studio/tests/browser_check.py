@@ -1,249 +1,258 @@
-"""Run against a local Studio with Phase 1 available. Requires Playwright and Chrome."""
+"""Browser acceptance for the research UI. Run with a local Streamlit server."""
 
 import json
 import os
-import time
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8501")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa"))
+URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v020"))
+PAGES = {
+    "overview": ("Fare hareketinden davranışa", "From mouse movement to behaviour"),
+    "datasets": ("Veri Setleri", "Datasets"),
+    "trajectories": ("Yörünge Analizi", "Trajectory Analysis"),
+    "segmentation": ("Segmentasyon", "Segmentation"),
+    "models": ("Model Karşılaştırma", "Model Comparison"),
+    "optimization": ("Bayes Optimizasyonu", "Bayesian Optimization"),
+    "live": ("Canlı Tespit", "Live Detection"),
+    "lab": ("Bot Laboratuvarı", "Bot Lab"),
+    "about": ("Proje Hakkında", "About"),
+}
 
 
-def navigate(page, label):
-    page.get_by_test_id("stSidebar").get_by_text(label, exact=True).click()
-    expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
+def route(page, key, lang="tr", theme="dark", present=0):
+    page.goto(f"{URL}/?page={key}&lang={lang}&theme={theme}&present={present}")
+    expect(
+        page.get_by_role("heading", name=PAGES[key][lang == "en"], exact=True)
+    ).to_be_visible(timeout=15000)
+    expect(page.locator(".research-top")).to_have_attribute("data-mode", theme)
+    has_archive = not os.getenv("MOUSEGUARD_QA_NO_RAW")
+    if (
+        key in ("live", "lab")
+        or has_archive
+        and key in ("overview", "trajectories", "segmentation")
+    ):
+        expect(
+            page.frame_locator("iframe").first.locator(".board").first
+        ).to_be_visible(timeout=15000)
+    expect(page.get_by_test_id("stException")).to_have_count(0)
 
 
 def screenshot(page, name):
-    page.screenshot(path=OUTPUT / f"{name}.png", full_page=True, animations="disabled")
+    expect(page.get_by_test_id("stApp")).to_have_attribute(
+        "data-test-script-state", "notRunning"
+    )
+    background = page.locator(".stApp").evaluate(
+        "(element) => getComputedStyle(element).backgroundColor"
+    )
+    page.evaluate("document.fonts.ready")
+    expanded = page.add_style_tag(
+        content="""
+        html, body, #root, .stApp, .stAppViewContainer, .stMain {
+          position: relative !important;
+          overflow: visible !important;
+          height: auto !important;
+          max-height: none !important;
+          min-height: 100vh;
+        }
+    """
+        + f"html, body, .stMain {{ background-color: {background} !important; }}"
+    )
+    try:
+        page.screenshot(
+            path=OUTPUT / f"{name}.png",
+            full_page=True,
+            animations="disabled",
+            timeout=20000,
+        )
+    finally:
+        expanded.evaluate("(node) => node.remove()")
 
 
-def trajectory_checks(page, sent):
-    start = time.perf_counter()
-    page.get_by_role("button", name="Üç sınıfı karşılaştır").click()
-    iframe = page.frame_locator("iframe").first
-    expect(iframe.locator(".slot")).to_have_count(3)
+def interactions(page, sent):
+    route(page, "datasets")
+    search = page.get_by_role("textbox", name="Sınıf, sıra veya özellik değeri ara")
+    expect(search).to_have_css("background-color", "rgb(27, 27, 31)")
+    page.get_by_role("textbox", name="Sınıf, sıra veya özellik değeri ara").fill(
+        "advanced_bot"
+    )
+    page.get_by_role("textbox", name="Sınıf, sıra veya özellik değeri ara").press(
+        "Enter"
+    )
+    expect(page.get_by_text("3.127 / 8.223 sonuç", exact=True)).to_be_visible()
     expect(
-        iframe.get_by_role("heading", name="Advanced Bot", exact=True)
+        page.locator(".research-table td").filter(has_text="Gelişmiş bot").first
     ).to_be_visible()
-    mounted_ms = (time.perf_counter() - start) * 1000
-    expect(iframe.get_by_role("heading", name="Human", exact=True)).to_be_visible()
+    page.get_by_role("tab", name="Korelasyon", exact=True).click()
     expect(
-        iframe.get_by_role("heading", name="Moderate Bot", exact=True)
+        page.get_by_role("tabpanel", name="Korelasyon").locator(".js-plotly-plot")
     ).to_be_visible()
-    iframe.get_by_label("Oynatma hızı").select_option("10")
-    iframe.get_by_role("button", name="Oynat", exact=True).click()
-    expect(iframe.get_by_role("button", name="Duraklat")).to_be_visible()
+    page.get_by_role("tab", name="Özellik tablosu", exact=True).click()
+    page.get_by_role("button", name="Satırın yörüngesini aç").click()
+    expect(
+        page.get_by_role("heading", name="Yörünge Analizi", exact=True)
+    ).to_be_visible()
+    route(page, "trajectories")
+    expect(page.locator("[data-testid='stExpander'] summary").first).to_have_css(
+        "background-color", "rgb(27, 27, 31)"
+    )
+    workbench = page.frame_locator("iframe").first
+    expect(workbench.locator(".slot")).to_have_count(3)
+    workbench.get_by_role("button", name="Oynat", exact=True).click()
+    expect(workbench.get_by_role("button", name="Duraklat")).to_be_visible()
     baseline = len(sent)
-    performance = iframe.locator(".board").first.evaluate(
-        """() => new Promise(resolve => {
-          let start, previous;
-          const deltas = [];
-          function frame(now) {
-            if (start === undefined) start = now;
-            if (previous !== undefined) deltas.push(now - previous);
-            previous = now;
-            if (now - start < 1250) requestAnimationFrame(frame);
-            else {
-              const sorted = deltas.slice().sort((a, b) => a - b);
-              resolve({fps: 1000 * deltas.length / (now - start),
-                p95Ms: sorted[Math.floor(sorted.length * .95)]});
-            }
-          }
-          requestAnimationFrame(frame);
-        })"""
+    stats = workbench.locator(".board").first.evaluate("""() => new Promise(resolve => {
+      const frames = [];
+      let start = performance.now(), last = start;
+      function draw(now) {
+        frames.push(now - last); last = now;
+        if (now - start < 1100) requestAnimationFrame(draw);
+        else resolve({frames: frames.length, fps: frames.length*1000/(now-start),
+                      p95_ms: frames.sort((a,b) => a-b)[Math.floor(frames.length*.95)]});
+      }
+      requestAnimationFrame(draw);
+    })""")
+    stats["websocket_frames"] = len(sent) - baseline
+    assert stats["websocket_frames"] == 0
+    workbench.get_by_role("button", name="Duraklat").click()
+    workbench.get_by_role("slider", name="Zaman çizelgesi").press("End")
+    workbench.get_by_label("Görünüm").select_option("density")
+    workbench.get_by_role("button", name="Yakınlaştır").click()
+    workbench.get_by_role("button", name="Görünümü sıfırla").click()
+    route(page, "live", "en")
+    live = page.frame_locator("iframe").first
+    live.get_by_role("button", name="Start recording").click()
+    target = live.get_by_role("checkbox", name="Human verification checkbox")
+    box = live.locator(".capture-field").bounding_box()
+    page.mouse.move(box["x"] + 30, box["y"] + 40)
+    page.mouse.move(box["x"] + box["width"] * 0.4, box["y"] + 110, steps=20)
+    page.mouse.click(box["x"] + box["width"] * 0.4, box["y"] + 110, button="right")
+    target.click()
+    expect(live.get_by_role("status")).to_have_text(
+        "Checkbox selected. Recording complete."
     )
-    performance["websocket_frames_during_playback"] = len(sent) - baseline
-    performance["three_trace_mount_ms"] = round(mounted_ms, 1)
-    iframe.get_by_role("button", name="Duraklat").click()
-    expect(iframe.get_by_role("button", name="Devam et")).to_be_visible()
-    slider = iframe.get_by_role("slider", name="Zaman çizelgesi")
-    before = float(slider.input_value())
-    assert before > 0
-    slider.press("End")
-    assert float(slider.input_value()) > before
-    slider.press("Home")
-    assert float(slider.input_value()) == 0
-    iframe.get_by_role("button", name="Tam yörünge").click()
-    expect(iframe.locator(".board").first).to_have_attribute(
-        "data-visible-clicks", "11"
-    )
-    for mode in ("density", "time", "points", "plain", "speed"):
-        iframe.get_by_label("Görünüm").select_option(mode)
-    iframe.get_by_role("button", name="Yön").click()
-    iframe.get_by_role("button", name="Yakınlaştır").click()
-    iframe.get_by_role("button", name="Görünümü sıfırla").click()
-    screenshot(page, "03-trajectory-light")
-    assert performance["websocket_frames_during_playback"] == 0, performance
-    return performance
-
-
-def live_checks(page):
-    iframe = page.frame_locator("iframe").first
-    expect(page.get_by_text("Model hazır değil", exact=False)).to_be_visible()
-    start = iframe.get_by_role("button", name="Kaydı başlat")
-    start.click()
-    bounds = iframe.get_by_role("img", name="Canlı fare yörüngesi").bounding_box()
-    page.mouse.move(bounds["x"] + 40, bounds["y"] + 55)
-    page.mouse.move(bounds["x"] + bounds["width"] * 0.4, bounds["y"] + 130, steps=15)
-    page.mouse.click(
-        bounds["x"] + bounds["width"] * 0.4, bounds["y"] + 130, button="right"
-    )
-    check = iframe.get_by_role("checkbox", name="İnsan doğrulama kutucuğu")
-    check.click()
-    expect(iframe.get_by_role("status")).to_have_text(
-        "Kutucuk işaretlendi. Kayıt tamamlandı."
-    )
-    expect(iframe.locator(".digits")).to_contain_text("L 1 · R 1")
+    expect(live.locator(".digits")).to_contain_text("L 1 · R 1")
     with page.expect_download() as download:
-        iframe.get_by_role("button", name="JSON indir").click()
+        live.get_by_role("button", name="Download JSON").click()
     payload = json.loads(download.value.path().read_bytes())
     assert payload["schema"] == 1 and payload["points"]
-    assert [click[3] for click in payload["clicks"]] == ["right", "left"]
-    iframe.get_by_role("button", name="Tekrar oynat").click()
-    expect(iframe.get_by_role("heading", name="Kayıt oynatma")).to_be_visible()
-    screenshot(page, "04-live-test")
-    iframe.get_by_role("button", name="Explorer’a kaydet").click()
-    page.get_by_role("button", name="Kaydı Trajectory Explorer’da aç").click()
+    assert [entry[3] for entry in payload["clicks"]] == ["right", "left"]
+    live.get_by_role("button", name="Replay", exact=True).click()
+    expect(live.get_by_role("heading", name="Recording playback")).to_be_visible()
+    live.get_by_role("button", name="Save to analysis").click()
+    page.get_by_role("button", name="Open recording in Trajectory Analysis").click()
     expect(
-        page.frame_locator("iframe").first.get_by_role(
-            "heading", name="Canlı kayıt", exact=True
-        )
+        page.get_by_role("heading", name="Trajectory Analysis", exact=True)
     ).to_be_visible()
-    navigate(page, "Live Test")
-    iframe = page.frame_locator("iframe").first
-    iframe.get_by_label("Test", exact=True).select_option("session")
-    iframe.get_by_role("button", name="Kaydı başlat").click()
+    expect(
+        page.frame_locator("iframe")
+        .nth(1)
+        .get_by_role("heading", name="Live recording")
+    ).to_be_visible()
+    page.locator(".st-key-research-nav").get_by_text("Bot Lab", exact=True).click()
+    lab = page.frame_locator("iframe").first
+    lab.get_by_label("Local scenario").select_option("click")
+    expect(lab.locator(".board")).to_have_attribute("data-visible-clicks", "1")
+    lab.get_by_label("Local scenario").select_option("line")
+    expect(lab.get_by_text("61 points", exact=False)).to_be_visible()
+    lab.get_by_label("Local scenario").select_option("route")
+    lab.get_by_role("button", name="Save synthetic trace to analysis").click()
+    page.get_by_role("button", name="Open recording in Trajectory Analysis").click()
+    expect(page.frame_locator("iframe").nth(1).locator(".slot")).to_have_count(2)
+    route(page, "live", "en")
+    live = page.frame_locator("iframe").first
+    live.get_by_label("Test").select_option("session")
+    live.get_by_role("button", name="Start recording").click()
     for i in range(1, 5):
-        iframe.get_by_role("button", name=f"Hedef {i} / 4").click()
-    expect(iframe.get_by_role("status")).to_have_text("Dört hedef tamamlandı.")
-    expect(iframe.locator(".digits")).to_contain_text("L 4")
+        live.get_by_role("button", name=f"Target {i} / 4").click()
+    expect(live.get_by_role("status")).to_have_text("Four targets completed.")
+    route(page, "overview", "en", "dark", present=1)
+    page.get_by_role("heading", name=PAGES["overview"][1], exact=True).click()
+    page.keyboard.press("ArrowRight")
+    expect(page.get_by_role("heading", name="Datasets", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Fullscreen", exact=True).click()
+    assert page.evaluate("Boolean(document.fullscreenElement)")
+    page.evaluate("document.exitFullscreen()")
+    route(page, "models")
+    expect(
+        page.get_by_text("Henüz doğrulanmış deney sonucu yok.", exact=False)
+    ).to_be_visible()
+    route(page, "optimization")
+    expect(page.get_by_text("Henüz Optuna sonucu yok.", exact=False)).to_be_visible()
+    return stats
 
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    expect.set_options(timeout=18_000)
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel=os.getenv("MOUSEGUARD_BROWSER", "chrome"))
-        page = browser.new_page(
-            viewport={"width": 1440, "height": 1330}, accept_downloads=True
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            channel=os.getenv("MOUSEGUARD_BROWSER", "chrome")
         )
-        page.set_default_timeout(12_000)
-        page_errors = []
+        page = browser.new_page(
+            viewport={"width": 1366, "height": 768}, accept_downloads=True
+        )
+        errors = []
         sent = []
-        page.on("pageerror", lambda error: page_errors.append(str(error)))
         page.on(
             "websocket",
             lambda socket: socket.on(
                 "framesent", lambda payload: sent.append(len(payload))
             ),
         )
-        start = time.perf_counter()
-        page.goto(URL, wait_until="domcontentloaded")
-        expect(
-            page.get_by_role("heading", name="Fare davranışı analiz stüdyosu")
-        ).to_be_visible()
-        expect(page.get_by_text("150/150", exact=False)).to_be_visible()
-        expect(page.locator(".js-plotly-plot")).to_have_count(2)
-        overview_ms = (time.perf_counter() - start) * 1000
-        screenshot(page, "01-overview-light")
-
-        page.get_by_role("button", name="Veri setini keşfet").click()
-        expect(
-            page.get_by_role("heading", name="Dataset Explorer", exact=True)
-        ).to_be_visible()
-        search = page.get_by_role("textbox", name="Oturum, sınıf veya değer ara")
-        search.fill("Test Human")
-        search.press("Enter")
-        expect(page.get_by_text("15 / 150 satır", exact=False)).to_be_visible()
-        table = page.get_by_test_id("data-grid-canvas")
-        expect(table).to_be_visible()
-        table.scroll_into_view_if_needed()
-        bounds = table.bounding_box()
-        page.mouse.move(bounds["x"] + 16, bounds["y"] + 49)
-        page.mouse.click(bounds["x"] + 16, bounds["y"] + 49)
-        selected = page.get_by_role(
-            "button", name="Seçili oturumu Trajectory Explorer’da aç"
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        if os.getenv("MOUSEGUARD_QA_NO_RAW"):
+            for key in (
+                "overview",
+                "datasets",
+                "trajectories",
+                "segmentation",
+                "models",
+                "optimization",
+                "live",
+                "lab",
+                "about",
+            ):
+                route(page, key)
+                if key in ("overview", "trajectories", "segmentation"):
+                    expect(
+                        page.get_by_text("Olay dosyaları", exact=False).first
+                    ).to_be_visible()
+            print("9 pages without local trajectories")
+            return
+        stats = interactions(page, sent)
+        for theme, locale in (("dark", "tr"), ("light", "en")):
+            for key in PAGES:
+                route(page, key, locale, theme)
+                screenshot(page, f"{theme}-{key}")
+        for width, height in ((1920, 1080), (820, 1180), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for key in ("overview", "datasets", "trajectories", "segmentation", "live"):
+                route(page, key)
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                ), (width, key)
+                screenshot(page, f"{width}-{key}")
+        page.goto(URL)
+        expect(page.locator(".research-top")).to_have_attribute("data-language", "tr")
+        page.get_by_role("link", name="İngilizce", exact=True).click()
+        expect(page.get_by_role("heading", name=PAGES["overview"][1])).to_be_visible()
+        expect(page.locator(".research-top")).to_have_attribute("data-language", "en")
+        page.get_by_role("link", name="Light theme", exact=True).click()
+        expect(page.locator(".research-top")).to_have_attribute("data-mode", "light")
+        page.goto(URL)
+        expect(page.locator(".research-top")).to_have_attribute("data-mode", "light")
+        expect(page.locator(".research-top")).to_have_attribute("data-language", "en")
+        assert not errors, errors
+        result = {
+            "screenshots": 33,
+            "viewport_widths": [390, 820, 1366, 1920],
+            "playback": stats,
+        }
+        (OUTPUT / "browser-results.json").write_text(
+            json.dumps(result, indent=2), encoding="utf-8"
         )
-        expect(selected).to_be_visible()
-        screenshot(page, "02-dataset-table")
-        selected.click()
-        expect(
-            page.frame_locator("iframe").first.get_by_role(
-                "heading", name="Human", exact=True
-            )
-        ).to_be_visible()
-        navigate(page, "Dataset Explorer")
-        page.get_by_role("tab", name="İstatistikler").click()
-        expect(page.get_by_text("toplam 0 eksik değer", exact=False)).to_be_visible()
-        page.get_by_role("tab", name="Dağılımlar").click()
-        expect(page.get_by_role("heading", name="Pearson korelasyonu")).to_be_visible()
-        expect(page.locator(".js-plotly-plot:visible")).to_have_count(3)
-        screenshot(page, "02-dataset")
-        navigate(page, "Trajectory Explorer")
-        performance = trajectory_checks(page, sent)
-        performance["overview_ready_ms"] = round(overview_ms, 1)
-
-        page.get_by_text("Koyu tema", exact=True).click()
-        expect(page.frame_locator("iframe").first.locator("html")).to_have_attribute(
-            "data-theme", "dark"
-        )
-        screenshot(page, "03-trajectory-dark")
-        navigate(page, "Live Test")
-        live_checks(page)
-        navigate(page, "Bot Lab")
-        iframe = page.frame_locator("iframe").first
-        iframe.get_by_label("Yerel senaryo").select_option("click")
-        expect(iframe.locator(".board")).to_have_attribute("data-visible-clicks", "1")
-        iframe.get_by_label("Yerel senaryo").select_option("line")
-        expect(iframe.get_by_text("61 nokta", exact=False)).to_be_visible()
-        iframe.get_by_label("Yerel senaryo").select_option("route")
-        expect(iframe.locator(".board")).to_have_attribute("data-visible-clicks", "2")
-        screenshot(page, "05-bot-lab")
-        iframe.get_by_role("button", name="Sentetik kaydı Explorer’a kaydet").click()
-        page.get_by_role("button", name="Kaydı Trajectory Explorer’da aç").click()
-        page.get_by_role("button", name="Canlı kayıt ve Bot Lab’i karşılaştır").click()
-        expect(page.frame_locator("iframe").first.locator(".slot")).to_have_count(2)
-        navigate(page, "Model Analytics")
-        expect(
-            page.get_by_text("Model eğitimi henüz tamamlanmadı", exact=False)
-        ).to_be_visible()
-        screenshot(page, "06-model")
-        navigate(page, "About")
-        expect(page.get_by_role("link", name="Veri seti")).to_be_visible()
-        screenshot(page, "07-about")
-        assert not page_errors, page_errors
-
-        mobile = browser.new_page(
-            viewport={"width": 390, "height": 844},
-            is_mobile=True,
-            has_touch=True,
-            device_scale_factor=1,
-        )
-        mobile.goto(URL)
-        expect(
-            mobile.get_by_role("heading", name="Fare davranışı analiz stüdyosu")
-        ).to_be_visible()
-        mobile.get_by_role("button", name="Yörüngeleri incele").click()
-        expect(
-            mobile.frame_locator("iframe").first.get_by_role(
-                "button", name="Oynat", exact=True
-            )
-        ).to_be_visible()
-        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert (
-            mobile.frame_locator("iframe")
-            .first.locator("body")
-            .evaluate("node => node.scrollWidth <= node.clientWidth")
-        )
-        screenshot(mobile, "08-mobile-trajectory")
-        (OUTPUT / "performance.json").write_text(
-            json.dumps(performance, indent=2), encoding="utf-8"
-        )
-        print(f"Browser checks passed. {json.dumps(performance)}")
-        browser.close()
+        print(json.dumps(result))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,13 @@ test("axes only share a scale for compatible units", () => {
   assert.deepEqual(groupScale([a, c]), [.8, 4]);
 });
 
+test("research windows preserve the full clock including leading silence", () => {
+  const view = prepare({...trace, windowMs: 100});
+  assert.equal(view.points[0][2], 10);
+  assert.equal(view.duration, 100);
+  assert.equal(cursorAt(view.points, 5), null);
+});
+
 test("controlled local scenarios include click-only and right-click displays", () => {
   assert.equal(localFixture("click").points.length, 0);
   assert.equal(localFixture("click").clicks.length, 1);

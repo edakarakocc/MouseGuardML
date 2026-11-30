@@ -154,16 +154,20 @@ class ModelTests(unittest.TestCase):
 class AppSmokeTests(unittest.TestCase):
     def test_features_only_startup_without_phase1(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch.dict("os.environ", {"MOUSEGUARD_DATA_DIR": directory}):
+            with patch.dict(
+                "os.environ",
+                {
+                    "MOUSEGUARD_DATA_DIR": directory,
+                    "MOUSEGUARD_RESEARCH_DIR": directory,
+                },
+            ):
                 app = AppTest.from_file("studio/app.py", default_timeout=15).run()
                 self.assertFalse(app.exception)
-                self.assertTrue(any("0/150" in node.body for node in app.get("html")))
-                app.sidebar.radio[0].set_value("Trajectory Explorer").run()
+                self.assertTrue(
+                    any("Olay dosyaları" in node.body for node in app.get("html"))
+                )
+                app.radio[0].set_value("trajectories").run()
                 self.assertFalse(app.exception)
                 self.assertTrue(
-                    any(
-                        "Ham Faz 1 verisi kullanılamıyor" in node.body
-                        for node in app.get("html")
-                    )
+                    any("Olay dosyaları" in node.body for node in app.get("html"))
                 )
-                self.assertEqual(app.button[0].label, "Canlı fare kaydı başlat")
