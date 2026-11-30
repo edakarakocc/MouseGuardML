@@ -18,6 +18,7 @@ FEATURES = (
     "right_click_counts",
 )
 COLUMNS = ["label", *FEATURES]
+MOVEMENT_COLUMNS = [*FEATURES[:8], "label"]
 CELLS = {
     15: "03ade0b742e375253e9a0adce6fc02380c51652d4cbac9a19d5efdcce3d5b44b",
     18: "22ee3a630d748b2d186c754be94ba9a1a0fd1454fd1c9037492f8f7438b5e0d2",
@@ -25,10 +26,11 @@ CELLS = {
 }
 
 
-def load_cells(repo):
+def load_cells(repo, indices=None):
     cells = json.loads((repo / "01_data_exploration.ipynb").read_bytes())["cells"]
     result = []
-    for i, signature in CELLS.items():
+    for i in CELLS if indices is None else indices:
+        signature = CELLS[i]
         source = "".join(cells[i]["source"])
         if hashlib.sha256(source.encode()).hexdigest() != signature:
             raise ValueError(f"Tanımsız akademik hücre: {i}")
@@ -36,7 +38,7 @@ def load_cells(repo):
     return result
 
 
-def calculate(cells, records):
+def calculate(cells, records, columns=COLUMNS):
     frame = pd.DataFrame(
         records,
         columns=[
@@ -49,11 +51,12 @@ def calculate(cells, records):
     env = {"pd": pd, "train_merged": frame, "test_merged": frame.iloc[:0].copy()}
     for cell in cells:
         exec(cell, env)
-    return frame[COLUMNS]
+    return frame[columns]
 
 
 def verify_original(repo, raw, cells):
     root = raw / "phase1"
+    originals = []
     for split in ("train", "test"):
         records = {}
         for path in sorted((root / "annotations").glob(f"*/{split}")):
@@ -75,6 +78,9 @@ def verify_original(repo, raw, cells):
         pd.testing.assert_frame_equal(
             actual, reference, check_exact=False, rtol=1e-12, atol=1e-12
         )
+        reference.index = pd.Index(records.keys(), name="session_id")
+        originals.append(reference)
+    return pd.concat(originals, verify_integrity=True)
 
 
 def as_original(events, label):

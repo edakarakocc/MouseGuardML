@@ -4,32 +4,41 @@ Bu rehber iki fazdan oluşturulan yerel deneyler içindir. Eda'nın akademik kod
 
 ## Nereden başlamalı?
 
-| Deney klasörü | Örnek birimi | Train | Validation | Test | Hazır özellikler |
-|---|---|---:|---:|---:|---|
-| v1_full_session | Tam oturum | 185 | 42 | 38 | Ham olaylar |
-| v2_window_2s | 2 saniye | 16.619 | 3.417 | 3.615 | Ham olaylar |
-| v3_window_5s | 5 saniye | 8.223 | 1.729 | 1.790 | Ham olaylar |
-| v4_window_10s | 10 saniye | 4.710 | 997 | 1.039 | Ham olaylar |
-| v5_window_15s | 15 saniye | 3.307 | 694 | 738 | Ham olaylar |
-| v6_window_30s | 30 saniye | 1.802 | 374 | 409 | Ham olaylar |
-| v7_click_based | Sol tıklamadan önceki hareketler | 1.620 | 287 | 291 | 10 özellik, yalnız Phase 2 |
+Eda'nın kullanacağı 21 CSV `datasets/ml_ready_8features/` altındadır. Her deney klasöründe `train.csv`, `validation.csv`, `test.csv` ve `metadata.json` bulunur. İlk sekiz sütun sırasıyla `movement_count`, `total_time`, `total_distance`, `max_speed`, `min_speed`, `avg_speed`, `straightness` ve `speed_std` değerleridir. Dokuzuncu sütun hedef sınıf `label` değeridir.
 
-Her deneyde `train_segments.csv`, `validation_segments.csv`, `test_segments.csv` ve `metadata.json` bulunur. Manifest satırı bir örnektir. Oturumun olayları `datasets/events/` altında bir kez saklanır. Bu düzen, aynı koordinat dizisinin yedi kez depolanmasını önler. `v7_click_based` ayrıca `train.csv`, `validation.csv` ve `test.csv` içerir. Özellik satırı aynı ayrımın segment tablosundaki aynı sıradaki örneğe aittir.
+| Deney klasörü | Örnek birimi | Train | Validation | Test |
+|---|---|---:|---:|---:|
+| v1_full_session | Tam oturum | 185 | 42 | 38 |
+| v2_window_2s | 2 saniye | 16.619 | 3.417 | 3.615 |
+| v3_window_5s | 5 saniye | 8.223 | 1.729 | 1.790 |
+| v4_window_10s | 10 saniye | 4.710 | 997 | 1.039 |
+| v5_window_15s | 15 saniye | 3.307 | 694 | 738 |
+| v6_window_30s | 30 saniye | 1.802 | 374 | 409 |
+| v7_click_based | Sol tıklamadan önceki hareketler, yalnız Phase 2 | 1.620 | 287 | 291 |
 
-Proje kökünden pandas ile bir yörüngeyi okumak için:
+Kaynak segment manifestleri `datasets/<deney>/<ayrım>_segments.csv`, olaylar `datasets/events/` altındadır. Önceki on özellikli tıklama tabloları `datasets/v7_click_based/` içinde ayrı durur. Yeni özellik CSV'sinin i numaralı veri satırı, segment manifestinin i numaralı veri satırına aittir. İki dosyanın SHA-256 değerleri her yeni deneyin metadata dosyasında bulunur.
+
+Proje kökünden bir ayrımı okuma, ortak Phase 2 oturumlarını seçme ve özgün yörüngeyi bulma örneği aşağıdadır.
 
 ```python
 from pathlib import Path
+import json
 import pandas as pd
 
 data = Path("datasets")
-deney = data / "v7_click_based"
-segmentler = pd.read_csv(deney / "train_segments.csv")
+deney = data / "ml_ready_8features" / "v3_window_5s"
+ayrim = "train"
+bilgi = json.loads((deney / "metadata.json").read_text(encoding="utf-8"))["splits"][ayrim]
+ozellikler = pd.read_csv(deney / f"{ayrim}.csv")
+X = ozellikler.drop(columns="label")
+y = ozellikler["label"]
+segmentler = pd.read_csv(bilgi["segment_manifest"])
+ortak = segmentler["session_id"].isin(bilgi["common_phase2_session_ids"])
+ortak_ozellikler = ozellikler.loc[ortak]
 ornek = segmentler.iloc[0]
 olaylar = pd.read_csv(data / ornek.events_file, dtype={"timestamp_ms": "Int64", "timestamp_raw": "string"})
 dilim = olaylar.iloc[ornek.first_row:ornek.stop_row]
 hareketler = dilim.loc[dilim.event_type == "move", ["x", "y", "timestamp_ms"]]
-ozellikler = pd.read_csv(deney / "train.csv")
 ```
 
 `first_row` sıfır tabanlı, `stop_row` dışlayıcıdır. Tam oturum bütün olayları içerir. Sabit pencereler bilinen saatlerde `[start_ms, end_ms)` aralığını kullanır. İlk ve son saatli olay pencerenin zaman desteğini belirler. İlk fazdaki saatsiz olaylar için özgün sıra korunur. Sınırın hangi tarafında kaldığı kanıtlanamayan tıklamaları incelemek için tam oturum dosyasına gidin. `click_counts_reliable=0` sayımın belirsiz olduğunu belirtir. Tıklama deneyinde yalnız hareket satırlarını alın. `trigger_row` tetikleyici sol tıklamanın oturum içindeki satırıdır. Tetikleyici örneğe dahil edilmez. Bir önceki düğme tıklamasının satırı alt sınırdır. Tetikleyiciyle aynı milisaniyedeki hareketler dışarıda kalır.
@@ -68,12 +77,16 @@ Beş zaman deneyinin her biri bağımsız, örtüşmeyen tam pencereler kullanı
 | avg_speed | Geçerli adım hızlarının aritmetik ortalaması | koordinat birimi/ms |
 | straightness | İlk ve son nokta arasındaki mesafenin toplam yol uzunluğuna oranı | birimsiz |
 | speed_std | Geçerli adım hızlarının örnek standart sapması | koordinat birimi/ms |
-| left_click_counts, right_click_counts | Örnek içindeki açıkça sol ve sağ olarak kaydedilmiş tıklamalar | adet |
+| left_click_counts, right_click_counts | Eski on özellikli tablolarda sol ve sağ tıklama sayıları | adet |
 | label | human, moderate_bot veya advanced_bot | hedef sınıf |
 
-Eda'nın özgün notebook'undaki 15, 18 ve 22 indisli hücrelerin kaynak özetleri kontrol edilir. Yalnızca bu hücreler bellekte veri kopyalarında çalışır. Özgün train/test dosyalarındaki 150 satırın on özelliği ve etiketi, satır sırası korunarak, sayısal tolerans 1e−12 ile doğrulanır. `v1` içinde bir oturumun `cu` düğmesi belirsizdir. Sabit pencerelerde saatsiz veya düğmesi belirsiz tıklamalar da bulunur. Bu altı deneyde tüm satırlara güvenilir on sütun sunulamadığı için ham segmentler hazırdır. `v7` yalnız önceki tıklamanın ardından ve tetikleyiciden önceki hareketleri kapsar. Burada iki tıklama özelliği **tanım gereği** sıfırdır ve ayırt edici bilgi taşımaz.
+Özgün on özellikli referansın kontrolünde notebook'un 15, 18 ve 22 indisli hücreleri bellek içi veri kopyalarıyla çalışır. Özgün train/test dosyalarındaki 150 satırın on özelliği ve etiketi, satır sırası korunarak, sayısal tolerans 1e−12 ile doğrulanır. Bir tam oturumdaki belirsiz `cu` düğmesi ve bazı sabit pencerelerdeki saatsiz tıklamalar eski on özellikli şemanın kapsamını sınırlar. Önceki v7 tablolarında iki tıklama sayacı, segment yalnızca tıklama öncesindeki hareketleri içerdiği için sıfırdır.
 
-Eda, v1–v6 için tıklama sayımı kapsamını akademik olarak kararlaştırabilir veya ortak sekiz hareket özelliğiyle ayrı bir deney tanımlayabilir. Her iki durumda da aynı ana ayrımı koruyun. Her deney için modeli sıfırdan eğitin. Eğitim verisi parametre öğrenimi, validation verisi Bayes optimizasyonu ve model seçimi içindir. Test ayrımı yalnız nihai değerlendirmeye ayrılır. Kimlikler, grup, faz, dosya yolu, zamanın mutlak değeri, etiket kaynağı, örnek indeksleri ve ayrım sütunu model girdilerine eklenmemelidir.
+Sekiz özellikli dışa aktarım, Eda'nın aynı notebook'undaki 15 ve 18 indisli özgün hücreleri SHA-256 ile doğrular ve ayrı bir Python sürecinde bellekte çalıştırır. Yapay zekâ destekli araç, kayıtlı segmentin hareketlerini hücrelerin beklediği biçime çevirir ve çıktıyı yazar. Sekiz özelliğin matematiği Eda'nın kodundan gelir. Kabul edilen 149 Phase 1 tam oturumu korunan referans tablolarıyla, 2.198 tıklama örneği önceki on sütunlu özellik grubunun ortak sekiz değeriyle karşılaştırılır. Sayısal karşılaştırmada mutlak ve bağıl tolerans 1e−12'dir.
+
+Yedi deneyin tümünde temsil edilen Phase 2 oturumlarının kesişimi train için 80, validation için 18, test için 17 oturumdur. Yukarıdaki filtre yedi deneyde aynı oturumları seçer. Seçilen oturumların ürettiği pencere sayısı deney ve sınıfa göre değişir. Birleşik havuzda 81 insan, 78 orta bot, 106 gelişmiş bot vardır. Her ayrımın gerçek örnek dağılımı `metadata.json` içindeki `label_counts` alanındadır. Oturum ve grup kesişimi sıfırdır. Katılımcı kimlikleri eksik olduğundan aynı kişinin farklı gruplarda görülme olasılığı sürer.
+
+Her deney için modeli ayrı eğitin. Eğitim verisi parametre öğrenimi, validation verisi Bayes optimizasyonu ve model seçimi içindir. Test ayrımı yalnız nihai değerlendirmeye ayrılır.
 
 ## Dosyalar ve tekrar üretim
 
@@ -86,16 +99,18 @@ Eda, v1–v6 için tıklama sayımı kapsamını akademik olarak kararlaştırab
 - `data_quality_report.json` denetim sonuçları ve ret nedenlerinin sınıflara göre dökümüdür. `feature_schema.json` sütun sırasını ve birimleri tanımlar.
 - `file_inventory.csv` 265 özgün arşiv dosyası ile 303 üretilen veri ve metadata dosyasının tam göreli yolunu, boyutunu ve SHA-256 özetini verir. Envanter kendi özetini içermez.
 
-Proje kökünde Python 3.11+ ve pandas gerekir. Kullanılan yerel ortamın Python komutuyla:
+Eda, kendi bilgisayarında bu dalın kodunu ve özgün ZIP'i kullanabilir. Temiz bir Windows kurulumunda proje kökünde `py -3.12 -m venv .venv` ile ortam oluşturulur. Doğrulanan ortam Python 3.12, pandas 2.3.3 ve NumPy 2.5.5 içerir. Boş ortamın bağımlılıkları `.\.venv\Scripts\python.exe -m pip install pandas==2.3.3 numpy==2.5.5` ile kurulabilir. Aşağıdaki komutlar ZIP'in masaüstünde bulunduğunu varsayar.
 
 ```powershell
 $archive = Join-Path ([Environment]::GetFolderPath('Desktop')) 'web_bot_detection_dataset.zip'
 .\.venv\Scripts\python.exe -B dataset_tools/prepare.py $archive
 .\.venv\Scripts\python.exe -B dataset_tools/prepare.py $archive --verify-only
 .\.venv\Scripts\python.exe -B dataset_tools/prepare.py $archive --reproduce
+.\.venv\Scripts\python.exe -B dataset_tools/export_8features.py
+.\.venv\Scripts\python.exe -B dataset_tools/export_8features.py --reproduce
 .\.venv\Scripts\python.exe -B -m unittest discover -s dataset_tools -p 'test_*.py' -v
 ```
 
-İlk komut CRC ve SHA-256 kontrolünden sonra dosyaları çıkartır. Üretilen dosyalar geçici dizinde doğrulanır. Farklı bir mevcut dosya bulunursa yayınlama durur. `--verify-only` diskteki sonuçları denetler. `--reproduce` baştan üreterek her çıktıyı bayt düzeyinde karşılaştırır. Git'e yalnız araçlar, rehber, şema ve toplu sayılar için izin verilmiştir.
+İlk kurulumda `prepare.py` kaynak envanterini oluşturur. Önceki görevin yerel teslimatı zaten varsa doğrudan `export_8features.py` ile başlayabilirsiniz. Dışa aktarım kaynak özetlerini, sabit ayrımı ve 21 segment manifestini denetler. Geçici dizindeki 21 CSV ve yedi metadata dosyası doğrulanınca yeni klasör bütün olarak yayımlanır. `--reproduce` baştan üretip her çıktının SHA-256 değerini karşılaştırır. Örnek düzeyindeki dosyalar ve metadata içindeki oturum kimlikleri yerelde tutulur.
 
 Veri kümesi Christos Iliou, Theodoros Kostoulas, Theodora Tsikrika, Vasilis Katos, Stefanos Vrochidis ve Ioannis Kompatsiaris'in çalışmasına aittir. Araştırma grubunun kaynağı CC BY-NC-SA 2.0 lisansına bağlantı verir. Yeniden kullanımda atıf, ticari olmayan kullanım ve uyarlamaların aynı lisansla paylaşılması koşulları vardır. Ham veri, kişiyle ilişkilendirilebilecek kayıtlar ve örnek düzeyindeki türevler yerelde tutulur. [Veri ve atıf bilgisi](https://m4d.iti.gr/web-bot-detection-dataset/) · [Lisans](https://creativecommons.org/licenses/by-nc-sa/2.0/)
