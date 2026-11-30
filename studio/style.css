@@ -118,6 +118,9 @@
 .st-key-experiment-controls [data-testid="stButtonGroup"], .st-key-dataset-filters [data-testid="stButtonGroup"] {
   width:fit-content;
 }
+@media (min-width:1024px) {
+  .stMainBlockContainer:has(.st-key-dataset-filters) > [data-testid="stVerticalBlock"] { gap:.5rem; }
+}
 .stApp .st-key-selected-classes [data-testid="stButtonGroup"] button {
   display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
 }
@@ -136,6 +139,9 @@
 .compact-stats div { display:grid; gap:1px; padding:5px 11px; }
 .compact-stats dt { color:var(--muted); font-size:.72rem; }
 .compact-stats dd { margin:0; font-weight:810; font-variant-numeric:tabular-nums; }
+@media (max-width:480px) {
+  .stApp .compact-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .studio-empty {
   display:flex; align-items:flex-start; gap:13px; padding:20px;
   background:var(--surface); border:1px solid var(--line); border-radius:7px;

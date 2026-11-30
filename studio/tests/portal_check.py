@@ -212,6 +212,12 @@ def main():
                 table = page.frame_locator("iframe").first.locator(".mg-feature-table")
                 expect(table.locator("tbody td:visible")).to_have_count(100)
                 assert table.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+                footer = (
+                    page.frame_locator("iframe")
+                    .first.locator(".mg-page-footer")
+                    .bounding_box()
+                )
+                assert footer["y"] + footer["height"] <= height, footer
                 shot(page, f"datasets-{theme}-{width}x{height}")
                 route(page, theme, lang, "about")
                 for handle in (".eda", ".ilhan"):

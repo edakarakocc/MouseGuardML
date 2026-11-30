@@ -162,11 +162,12 @@ output { color: var(--muted); font-variant-numeric: tabular-nums; }
 .mg-feature-table tr:nth-child(even) { background:var(--field); }
 .mg-feature-table tbody tr:hover { box-shadow:inset 3px 0 var(--blue); }
 .mg-feature-table button {
-  max-width:100%; min-height:26px; padding:2px 3px; text-align:inherit;
+  max-width:100%; min-height:22px; padding:2px 3px; text-align:inherit; user-select:none;
   border:0; background:transparent; color:inherit; font-size:inherit; line-height:1.2;
 }
 .mg-feature-table button:hover { color:var(--blue); text-decoration:underline; }
 .mg-feature-table .mg-row-link { color:var(--blue); font-weight:750; }
+.mg-feature-table .mg-row-link[aria-expanded="true"] { box-shadow:inset 0 0 0 1px var(--blue); }
 .mg-class-tag {
   display:inline-flex; align-items:center; gap:5px; font-weight:700; line-height:1.23;
 }
