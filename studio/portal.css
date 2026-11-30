@@ -158,7 +158,8 @@ html[data-mg-sidebar="collapsed"] .mg-sidebar { display:none; }
 .mg-signatures .ilhan,.mg-signatures .eda { font:800 1.38rem/1 Manrope,sans-serif; letter-spacing:-.035em; }
 .mg-signatures .ilhan b { color:var(--portfolio); }
 .mg-signatures .ilhan b:first-child { font-size:1.16em; margin-right:.12em; }
-.mg-signatures .eda { color:var(--brand-label); }
+.mg-signatures .eda b { color:var(--wordmark-burgundy); }
+.mg-signatures .eda b:first-child { font-size:1.16em; margin-right:.12em; }
 .mg-signatures > a > span:last-child { color:var(--muted); font-size:.72rem; }
 @media (max-width:920px) {
   .stApp { --bar-height:61px; }

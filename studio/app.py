@@ -9,10 +9,18 @@ import streamlit as st
 from streamlit.components.v1 import declare_component
 
 import research as data
-from archive import map_sessions, parse_trace, phase1_root, raw_path, read_raw
-from data import read_features
+from design import (
+    EXPERIMENTS,
+    class_filter,
+    compact_stats,
+    empty,
+    experiment,
+    feature_table,
+    split_control,
+)
 from interface import (
     PAGES,
+    asset,
     correlation,
     distribution,
     facts,
@@ -35,16 +43,6 @@ HERO_SCRIPT = (HERE / "hero.js").read_text(encoding="utf-8")
 canvas = declare_component("mouseguard_canvas", path=str(HERE / "component"))
 DATA_ERRORS = (OSError, ValueError, KeyError, TypeError, OverflowError)
 SOURCES = ("live", "lab")
-
-
-def select(mapping, name, ui, key, *, index=0):
-    return st.selectbox(
-        name,
-        tuple(mapping),
-        index=index,
-        key=key,
-        format_func=lambda value: ui.name(mapping, value),
-    )
 
 
 def text_table(frame):
@@ -99,15 +97,14 @@ def with_fallback(action, ui, *, warn=False):
 PREVIEW_ROWS = {"human": 7606, "moderate_bot": 6259, "advanced_bot": 6059}
 
 
-def preview_index(rows, label, variant, split, phase):
+def preview_index(rows, label, variant, split):
     candidate = PREVIEW_ROWS[label]
-    if (variant, split, phase) == (
-        data.SHORT,
-        "train",
-        "phase2",
-    ) and candidate in rows.index:
-        if rows.at[candidate, "label"] == label:
-            return candidate
+    if (
+        (variant, split) == (data.SHORT, "train")
+        and candidate in rows.index
+        and rows.at[candidate, "label"] == label
+    ):
+        return candidate
     return rows.index[rows.label.eq(label)][0]
 
 
@@ -125,7 +122,7 @@ def representative(base, ui):
     return [
         data.trace_for(
             base,
-            rows.loc[preview_index(rows, label, data.SHORT, "train", "phase2")],
+            rows.loc[preview_index(rows, label, data.SHORT, "train")],
             ui.label(label),
             variant=data.SHORT,
         )
@@ -194,55 +191,49 @@ def columns_for(ui, frame):
     )
 
 
-def inspect_row(variant, split, phase, label, index):
-    st.session_state.requested_trace = (variant, split, phase, label, index)
+def inspect_row(variant, split, label, index):
+    st.session_state.requested_trace = (variant, split, label, index)
     navigate("trajectories")
 
 
 def datasets(ui, base):
-    heading(
-        ui.name(PAGES, "datasets"),
-        ui.t(
-            "Yedi deneyin ortak sekiz hareket özelliğini inceleyin.",
-            "Explore the eight movement features shared by the seven experiments.",
-        ),
-    )
-    left, right = st.columns(2)
-    with left:
-        variant = select(
-            data.VARIANTS, ui.t("Deney", "Experiment"), ui, "dataset-variant", index=2
-        )
-    with right:
-        split = select(
-            data.SPLITS, ui.t("Veri ayrımı", "Data split"), ui, "dataset-split"
-        )
+    heading(ui.name(PAGES, "datasets"), "", compact=True)
+    with st.container(key="experiment-controls", horizontal=True):
+        variant = experiment(ui, "dataset-variant")
+        split = split_control(ui, "dataset-split")
     result = with_fallback(lambda: data.features(base, variant, split), ui, warn=True)
     if result is None:
         return
     features, _ = result
-    if variant == data.CLICK:
-        note(
-            ui.t(
-                "Tıklama öncesi deney yalnız Phase 2 örneklerini içerir.",
-                "The before-click experiment contains Phase 2 samples only.",
-            )
+    report = with_fallback(lambda: data.summary(base), ui)
+    if report is not None:
+        counts = report.loc[report.variant.eq(variant)].set_index("split").samples
+        compact_stats(
+            [
+                (ui.t("Örnek", "Samples"), counts.sum()),
+                *[(ui.name(data.SPLITS, key), counts[key]) for key in data.SPLITS],
+            ],
+            ui,
         )
-    labels = st.multiselect(
-        ui.t("Sınıflar", "Classes"),
-        tuple(data.CLASSES),
-        default=list(data.CLASSES),
-        format_func=ui.label,
-    )
-    query = (
-        st.text_input(
-            ui.t(
-                "Sınıf, sıra veya özellik değeri ara",
-                "Search class, row, or feature value",
+    with st.container(
+        horizontal=True, vertical_alignment="center", key="dataset-filters"
+    ):
+        labels = class_filter(ui)
+        query = (
+            st.text_input(
+                ui.t(
+                    "Sınıf, sıra veya özellik değeri ara",
+                    "Search class, row, or feature value",
+                ),
+                placeholder=ui.t(
+                    "Sınıf, sıra veya değer ara", "Search class, row or value"
+                ),
+                label_visibility="collapsed",
+                width=290,
             )
+            .casefold()
+            .strip()
         )
-        .casefold()
-        .strip()
-    )
     subset = features.loc[features.label.isin(labels)]
     if query:
         localized = subset.label.map(ui.label).str.casefold()
@@ -253,51 +244,36 @@ def datasets(ui, base):
         for column in data.FEATURES:
             matches |= subset[column].astype(str).str.contains(query, regex=False)
         subset = subset[matches]
-    st.caption(
-        ui.t(
-            f"{ui.n(len(subset))} / {ui.n(len(features))} sonuç",
-            f"{ui.n(len(subset))} / {ui.n(len(features))} results",
-        )
-    )
     if subset.empty:
-        note(
-            ui.t("Filtrelere uyan örnek bulunamadı.", "No samples match these filters.")
+        empty(
+            ui.t("Sonuç yok", "No results"),
+            ui.t(
+                "Aramayı veya sınıf seçimini değiştirin.",
+                "Change the search or class selection.",
+            ),
+            "datasets",
         )
         return
-    table_tab, distribution_tab, correlation_tab, legacy_tab = st.tabs(
+    table_tab, distribution_tab, correlation_tab = st.tabs(
         [
-            ui.t("Özellik tablosu", "Feature table"),
+            ui.t("Veri tablosu", "Data table"),
             ui.t("Dağılımlar", "Distributions"),
             ui.t("Korelasyon", "Correlation"),
-            ui.t("Özgün Faz 1", "Original Phase 1"),
         ]
     )
     with table_tab:
-        total_pages = (len(subset) + 29) // 30
-        page = st.number_input(
-            ui.t("Tablo sayfası", "Table page"),
-            min_value=1,
-            max_value=total_pages,
-            value=1,
-            key=f"dataset-page-{variant}-{split}-{len(subset)}",
-        )
-        batch = columns_for(ui, subset.iloc[(page - 1) * 30 : page * 30])
-        batch.insert(0, "#", batch.index + 1)
-        text_table(batch)
         links = with_fallback(lambda: data.linked(base, variant, split), ui)
-        if links is not None:
-            index = st.selectbox(
-                ui.t("İncelenecek CSV satırı", "CSV row to inspect"),
-                batch.index,
-                format_func=lambda i: f"#{i + 1}",
-                key=f"dataset-trace-{variant}-{split}-{page}-{len(subset)}",
-            )
-            row = links.loc[index]
-            st.button(
-                ui.t("Satırın yörüngesini aç", "Open row trajectory"),
-                on_click=inspect_row,
-                args=(variant, split, row.source_phase, row.label, index),
-            )
+
+        def open_trace(index):
+            inspect_row(variant, split, links.at[index, "label"], index)
+
+        feature_table(
+            canvas,
+            subset,
+            ui,
+            (variant, split, tuple(labels), query, ui.lang),
+            open_trace if links is not None else None,
+        )
     with distribution_tab:
         by_class = subset.groupby("label").size().rename("samples").reset_index()
         distribution(by_class, ui)
@@ -309,7 +285,7 @@ def datasets(ui, base):
         bins = pd.cut(subset[feature], bins=32)
         counts = subset.groupby(["label", bins], observed=True).size()
         fig = go.Figure()
-        for label, color in zip(data.CLASSES, ui.colors):
+        for label, color in zip(data.CLASSES, ui.colors, strict=True):
             if label not in counts.index.get_level_values(0):
                 continue
             values = counts[label]
@@ -333,151 +309,80 @@ def datasets(ui, base):
             )
         )
         correlation(subset, ui)
-    with legacy_tab:
-        st.caption(
-            ui.t(
-                "Eda’nın özgün on özellikli Faz 1 çalışması · ayrı eğitim ve test bölümleri.",
-                "Eda’s original ten-feature Phase 1 work · separate training and test splits.",
-            )
-        )
-        if st.checkbox(ui.t("Özgün tabloyu göster", "Show original table")):
-            legacy = with_fallback(read_features, ui, warn=True)
-            if legacy is not None:
-                original_split = st.selectbox(
-                    ui.t("Özgün ayrım", "Original split"),
-                    ("Train", "Test"),
-                    format_func=lambda s: ui.name(data.SPLITS, s.lower()),
-                )
-                displayed = columns_for(
-                    ui,
-                    legacy.loc[legacy.split.eq(original_split)].drop(columns="split"),
-                )
-                displayed = displayed.rename(
-                    columns={
-                        "row": "#",
-                        "left_click_counts": ui.t("Sol tıklama", "Left clicks"),
-                        "right_click_counts": ui.t("Sağ tıklama", "Right clicks"),
-                    }
-                )
-                text_table(displayed)
-
-
-def legacy_trajectory(ui):
-    if not st.checkbox(
-        ui.t("Özgün Faz 1 yörüngesini aç", "Open original Phase 1 trajectory")
-    ):
-        return
-    root = phase1_root()
-    frame = with_fallback(read_features, ui)
-    mapping = (
-        with_fallback(lambda: map_sessions(root, frame), ui)
-        if root.is_dir() and frame is not None
-        else None
-    )
-    if not mapping:
-        absent_trajectory(ui)
-        return
-    split, row = st.selectbox(
-        ui.t("Özgün CSV sırası", "Original CSV row"),
-        list(mapping),
-        format_func=lambda key: f"{ui.name(data.SPLITS, key[0].lower())} · #{key[1]}",
-    )
-    session, group = mapping[(split, row)]
-    label = frame.loc[frame.split.eq(split) & frame.row.eq(row), "label"].iloc[0]
-    visual = with_fallback(
-        lambda: parse_trace(
-            read_raw(raw_path(root, group, session), session), ui.label(label)
-        ),
-        ui,
-        warn=True,
-    )
-    if visual:
-        st.caption(
-            ui.t(
-                "Özgün oynatıcı kaynak zaman birimini ve yaklaşık tıklama konumlarını gösterir.",
-                "The original player displays source time units and approximate click positions.",
-            )
-        )
-        show_traces(
-            [replace(visual[0], unit=ui.t("kaynak birimi", "source unit"))],
-            ui,
-            f"legacy-{split}-{row}",
-        )
 
 
 def trajectories(ui, base):
     heading(ui.name(PAGES, "trajectories"), "", compact=True)
     request = st.session_state.pop("requested_trace", None)
     if request:
-        experiment, partition, origin, label, index = request
-        st.session_state["trace-variant"] = experiment
+        experiment_key, partition, label, index = request
+        st.session_state["trace-variant"] = experiment_key
         st.session_state["trace-split"] = partition
-        st.session_state[f"trace-phase-{experiment}"] = origin
-        st.session_state[f"trace-{experiment}-{partition}-{origin}-{label}"] = index
-    filter_group = st.container(key="trace-filters")
-    cols = filter_group.columns(3)
-    with cols[0]:
-        variant = select(
-            data.VARIANTS, ui.t("Deney", "Experiment"), ui, "trace-variant", index=2
-        )
-    with cols[1]:
-        split = select(
-            data.SPLITS, ui.t("Veri ayrımı", "Data split"), ui, "trace-split"
-        )
-    with cols[2]:
-        phases = {"phase2": ("Phase 2", "Phase 2")}
-        if variant != data.CLICK:
-            phases["phase1"] = ("Phase 1", "Phase 1")
-        phase = select(
-            phases, ui.t("Veri fazı", "Data phase"), ui, f"trace-phase-{variant}"
-        )
-    rows = with_fallback(lambda: data.compare_rows(base, variant, split, phase), ui)
-    traces, feature_rows, keys = [], [], []
-    if rows is None:
+        st.session_state[f"trace-{experiment_key}-{partition}-{label}"] = index
+    with st.container(key="experiment-controls", horizontal=True):
+        variant = experiment(ui, "trace-variant")
+        split = split_control(ui, "trace-split")
+    rows = with_fallback(lambda: data.linked(base, variant, split), ui)
+    if rows is None or rows.empty:
         absent_trajectory(ui)
     else:
         features = data.features(base, variant, split)[0]
-        slots = filter_group.columns(3)
-        for idx, label in enumerate(data.CLASSES):
-            options = rows.loc[rows.label.eq(label), "feature_row"].tolist()
-            with slots[idx]:
-                if not options:
-                    st.caption(
-                        ui.t(
-                            f"{ui.label(label)} için kayıt yok.",
-                            f"No recording for {ui.label(label)}.",
-                        )
-                    )
-                    continue
-                key = f"trace-{variant}-{split}-{phase}-{label}"
-                if key not in st.session_state:
-                    st.session_state[key] = preview_index(
-                        rows, label, variant, split, phase
-                    )
-                index = st.selectbox(
-                    ui.label(label), options, format_func=lambda n: f"#{n + 1}", key=key
-                )
-            row = rows.loc[index]
+        options = {
+            label: rows.index[rows.label.eq(label)].tolist() for label in data.CLASSES
+        }
+        payloads, indices = [], []
+        slot = "trajectory-workbench"
+        for label, candidates in options.items():
+            if not candidates:
+                continue
+            key = f"trace-{variant}-{split}-{label}"
+            selected = st.session_state.get(key)
+            if selected not in candidates:
+                selected = preview_index(rows, label, variant, split)
+            row = rows.loc[selected]
             trace = with_fallback(
-                lambda: data.trace_for(base, row, ui.label(label), variant=variant),
+                lambda row=row, label=label: data.trace_for(
+                    base, row, ui.label(label), variant=variant
+                ),
                 ui,
                 warn=True,
             )
             if trace:
-                traces.append(trace)
-                feature_rows.append(features.iloc[index])
-                keys.append(str(index))
-        if traces:
-            show_traces(
-                traces, ui, f"compare-{variant}-{split}-{phase}-{'-'.join(keys)}"
+                payloads.append(
+                    dict(trace.component_data(), options=candidates, selected=selected)
+                )
+                indices.append(selected)
+        if payloads:
+            identity = repr((variant, split, ui.lang, indices))
+
+            def changed():
+                event = st.session_state.get(slot)
+                if (
+                    not isinstance(event, dict)
+                    or event.get("identity") != identity
+                    or event.get("action") != "trace"
+                ):
+                    return
+                label, value = event.get("label"), event.get("index")
+                if (
+                    isinstance(label, str)
+                    and label in options
+                    and type(value) is int
+                    and value in options[label]
+                ):
+                    st.session_state[f"trace-{variant}-{split}-{label}"] = value
+
+            canvas(
+                view="trajectory",
+                key=slot,
+                identity=identity,
+                dark=ui.dark,
+                lang=ui.lang,
+                traces=payloads,
+                on_change=changed,
             )
-            if (variant, split, phase) == (data.SHORT, "train", "phase2"):
-                st.caption(preview_note(ui))
-            with st.expander(
-                ui.t("Seçilen kayıtların özellikleri", "Selected recording features"),
-                expanded=True,
-            ):
-                text_table(columns_for(ui, pd.DataFrame(feature_rows)))
+            with st.expander(ui.t("Kayıt özellikleri", "Record features")):
+                text_table(columns_for(ui, features.loc[indices]))
     local = [source for source in SOURCES if f"recording_{source}" in st.session_state]
     if local:
         picked = st.multiselect(
@@ -503,38 +408,36 @@ def trajectories(ui, base):
             for src in picked
         ]
         show_traces(captures, ui, "saved-" + "-".join(picked))
-    with st.expander(ui.t("Özgün Faz 1 oynatıcı", "Original Phase 1 player")):
-        legacy_trajectory(ui)
 
 
-def window_figure(origin, full, accepted, rejected, current, ui):
+def window_figure(origin, full, accepted, rejected, ui):
     fig = go.Figure()
-    for frame, name, ink, height in [
-        (accepted, ui.t("Kabul", "Accepted"), ui.colors[0], 1),
-        (rejected, ui.t("Elenen", "Rejected"), ui.colors[2], 0.4),
-    ]:
-        xs, ys = [], []
-        for left, right in (
-            frame[["start_ms", "end_ms"]].dropna().itertuples(index=False, name=None)
-        ):
-            xs += [(left - origin) / 1000, (right - origin) / 1000, None]
-            ys += [height, height, None]
-        fig.add_scatter(
-            x=xs, y=ys, mode="lines", name=name, line=dict(color=ink, width=8)
+    for frame, name, color in (
+        (accepted, ui.t("Kabul", "Accepted"), ui.colors[0]),
+        (rejected, ui.t("Elenen", "Rejected"), ui.colors[2]),
+    ):
+        shown = frame.dropna(subset=["start_ms", "end_ms"])
+        starts = (shown.start_ms - origin) / 1000
+        durations = (shown.end_ms - shown.start_ms) / 1000
+        fig.add_bar(
+            y=[name] * len(shown),
+            x=durations,
+            base=starts,
+            orientation="h",
+            customdata=[[int(i)] if frame is accepted else [-1] for i in shown.index],
+            marker_color=color,
+            name=name,
+            showlegend=False,
+            hovertemplate="%{base:.2f} s + %{x:.2f} s<extra>%{fullData.name}</extra>",
+            selected={"marker": {"opacity": 1}},
+            unselected={"marker": {"opacity": 0.42}},
         )
+    fig.update_layout(barmode="overlay", dragmode=False, clickmode="event+select")
+    end = max((full.end_ms - origin) / 1000, 1)
     fig.update_xaxes(
-        title=ui.t("Oturum başlangıcından itibaren (s)", "Seconds from session start"),
-        range=[0, (full.end_ms - origin) / 1000],
+        range=[0, end], title=ui.t("Oturum zamanı (s)", "Session time (s)")
     )
-    fig.update_yaxes(showticklabels=False, range=[0, 1.35])
-    if current is not None:
-        fig.add_vrect(
-            x0=(current.start_ms - origin) / 1000,
-            x1=(current.end_ms - origin) / 1000,
-            fillcolor=ui.colors[1],
-            opacity=0.24,
-            line_color=ui.colors[1],
-        )
+    fig.update_yaxes(autorange="reversed")
     return fig
 
 
@@ -550,142 +453,161 @@ REASONS = {
 
 
 def segmentation(ui, base):
-    heading(
-        ui.name(PAGES, "segmentation"),
-        ui.t(
-            "Bir oturumun zaman pencerelerini, kabul edilen parçaları ve dışlama nedenlerini izleyin.",
-            "Follow time windows, accepted segments, and rejection reasons for a recorded session.",
-        ),
-    )
-    st.caption(
-        ui.t(
-            "Tıklama öncesi deney yalnız Phase 2 içerir.",
-            "The before-click experiment contains Phase 2 only.",
-        )
-    )
+    heading(ui.name(PAGES, "segmentation"), "", compact=True)
+    with st.container(key="experiment-controls", horizontal=True):
+        variant = experiment(ui, "segment-variant")
+        split = split_control(ui, "segment-split")
     summary = with_fallback(lambda: data.summary(base), ui, warn=True)
-    if summary is not None:
-        totals = summary.groupby("variant").samples.sum().reindex(data.VARIANTS)
-        st.subheader(ui.t("Deney başına örnek sayısı", "Sample count by experiment"))
-        fig = go.Figure(
-            go.Bar(
-                x=[ui.name(data.VARIANTS, v) for v in totals.index],
-                y=totals,
-                marker_color=ui.colors[2],
-            )
-        )
-        fig.update_yaxes(title=ui.t("Örnek", "Samples"))
-        plot(fig, ui, height=275)
-    left, right = st.columns(2)
-    with left:
-        split = select(
-            data.SPLITS, ui.t("Veri ayrımı", "Data split"), ui, "segment-split"
-        )
-    with right:
-        widths = {k: data.VARIANTS[k] for k in data.WINDOWS}
-        variant = select(
-            widths,
-            ui.t("Pencere süresi", "Window duration"),
-            ui,
-            "segment-width",
-            index=1,
-        )
-    if summary is not None:
-        st.subheader(ui.t("Sınıf dağılımı", "Class distribution"))
-        mix = summary.loc[
-            summary.variant.eq(variant) & summary.split.eq(split), list(data.CLASSES)
-        ].iloc[0]
-        distribution(mix.rename("samples").rename_axis("label").reset_index(), ui)
     full_rows = with_fallback(lambda: data.linked(base, data.FULL, split), ui)
     all_windows = with_fallback(lambda: data.linked(base, variant, split), ui)
     rejected = with_fallback(lambda: data.rejections(base), ui)
     if full_rows is None or all_windows is None or rejected is None:
         absent_trajectory(ui)
-        return
+    else:
+        if variant == data.CLICK:
+            full_rows = full_rows.loc[full_rows.session_id.isin(all_windows.session_id)]
+        if full_rows.empty:
+            empty(
+                ui.t("Oturum yok", "No session"),
+                ui.t(
+                    "Bu ayrımda doğrulanmış kayıt bulunamadı.",
+                    "No verified records in this split.",
+                ),
+                "segmentation",
+            )
+        else:
+            segment_session(ui, base, full_rows, all_windows, rejected, variant, split)
+    if summary is not None:
+        with st.expander(
+            ui.t("Deney karşılaştırması", "Experiment comparison"),
+            expanded=full_rows is None,
+        ):
+            totals = summary.groupby("variant").samples.sum().reindex(data.VARIANTS)
+            left, right = st.columns(2)
+            with left:
+                st.subheader(ui.t("Pencere ve örnek sayısı", "Windows and samples"))
+                fig = go.Figure(
+                    go.Bar(
+                        x=[ui.name(EXPERIMENTS, v) for v in totals.index],
+                        y=totals,
+                        marker_color="#8B2345",
+                    )
+                )
+                plot(fig, ui, height=245)
+            with right:
+                st.subheader(ui.t("Sınıf dağılımı", "Class distribution"))
+                mix = summary.loc[
+                    summary.variant.eq(variant) & summary.split.eq(split),
+                    list(data.CLASSES),
+                ].iloc[0]
+                distribution(
+                    mix.rename("samples").rename_axis("label").reset_index(), ui
+                )
+
+
+def segment_session(ui, base, full_rows, windows, rejected, variant, split):
     index = st.selectbox(
-        ui.t("Gerçek oturum", "Recorded session"),
+        ui.t("Oturum", "Session"),
         full_rows.index,
-        format_func=lambda n: (
-            f"{ui.label(full_rows.loc[n, 'label'])} · {full_rows.loc[n, 'source_phase']} · #{n + 1}"
-        ),
-        key=f"segment-session-{split}",
+        format_func=lambda n: f"{ui.label(full_rows.at[n, 'label'])} · #{n + 1}",
+        key=f"segment-session-{split}-{variant}",
+        width=260,
     )
     full = full_rows.loc[index]
-    selected = all_windows.loc[all_windows.session_id.eq(full.session_id)]
+    accepted = windows.loc[windows.session_id.eq(full.session_id)]
     dropped = rejected.loc[
         rejected.session_id.eq(full.session_id) & rejected.variant.eq(variant)
     ]
-    facts(
+    selection_key = f"segment:{variant}:{split}:{index}"
+    compact_stats(
         [
-            (ui.t("Oturum", "Session"), 1),
-            (ui.t("Kabul edilen pencere", "Accepted windows"), len(selected)),
-            (ui.t("Elenen pencere", "Rejected windows"), len(dropped)),
-        ]
+            (ui.t("Kabul", "Accepted"), len(accepted)),
+            (ui.t("Elenen", "Rejected"), len(dropped)),
+        ],
+        ui,
     )
     sample = None
-    if not selected.empty:
-        sample = st.selectbox(
-            ui.t("Kabul edilen segment", "Accepted segment"),
-            selected.index,
-            format_func=lambda n: (
-                f"#{n + 1} · {(selected.loc[n, 'start_ms'] - full.start_ms) / 1000:g} s"
-            ),
-            key=f"segment-row-{split}-{index}-{variant}",
-        )
-    current = selected.loc[sample] if sample is not None else None
-    plot(
-        window_figure(full.start_ms, full, selected, dropped, current, ui),
-        ui,
-        height=180,
-    )
-    if not dropped.empty:
-        counts = (
-            dropped.reason.value_counts()
-            .rename_axis(ui.t("Dışlama nedeni", "Rejection reason"))
-            .reset_index(name=ui.t("Pencere", "Windows"))
-        )
-        counts.iloc[:, 0] = counts.iloc[:, 0].map(
-            lambda reason: ui.name(REASONS, reason) if reason in REASONS else reason
-        )
-        text_table(counts)
-    original = with_fallback(
-        lambda: data.trace_for(
-            base, full, ui.t("Özgün yörünge", "Original trajectory")
-        ),
-        ui,
-        warn=True,
-    )
-    if current is None:
-        note(
-            ui.t(
-                "Bu oturumda seçilen sürede kabul edilmiş pencere yok.",
-                "This session has no accepted windows at this duration.",
+    if variant != data.FULL:
+        if not accepted.empty:
+            st.caption(
+                ui.t(
+                    "Zaman çizelgesinde kabul edilen bir pencereye tıklayın.",
+                    "Click an accepted window on the timeline.",
+                )
             )
-        )
-        show_traces(
-            [original] if original else [],
+        picked = plot(
+            window_figure(full.start_ms, full, accepted, dropped, ui),
             ui,
-            f"seg-full-{split}-{index}",
-            compact=True,
+            height=155,
+            key=selection_key,
+            on_select="rerun",
+            selection_mode="points",
         )
-        return
-    segment = with_fallback(
-        lambda: data.trace_for(
-            base,
-            current,
-            ui.t("Seçilen pencere", "Selected window"),
-            variant=variant,
-        ),
+        points = picked.selection.points
+        stamp = tuple(point.get("customdata", [-1])[0] for point in points)
+        widget = f"{selection_key}:row"
+        previous = st.session_state.get(f"{selection_key}:points", ())
+        if stamp != previous:
+            st.session_state[f"{selection_key}:points"] = stamp
+            if stamp and stamp[-1] in accepted.index:
+                st.session_state[widget] = stamp[-1]
+        if not accepted.empty:
+            sample = st.selectbox(
+                ui.t("Segment", "Segment"),
+                accepted.index,
+                key=widget,
+                width=260,
+                format_func=lambda n: (
+                    f"#{n + 1} · {(accepted.at[n, 'start_ms'] - full.start_ms) / 1000:g} s"
+                ),
+            )
+    original = with_fallback(
+        lambda: data.trace_for(base, full, ui.t("Özgün oturum", "Original session")),
         ui,
         warn=True,
+    )
+    selected = (
+        with_fallback(
+            lambda: data.trace_for(
+                base,
+                accepted.loc[sample],
+                ui.t("Seçilen segment", "Selected segment"),
+                variant=variant,
+            ),
+            ui,
+            warn=True,
+        )
+        if sample is not None
+        else None
     )
     show_traces(
-        [item for item in (original, segment) if item],
+        [trace for trace in (original, selected) if trace],
         ui,
-        f"segment-{variant}-{split}-{index}-{sample}",
+        f"{selection_key}:{sample}",
         compact=True,
     )
-    text_table(columns_for(ui, data.features(base, variant, split)[0].iloc[[sample]]))
+    if sample is not None or not dropped.empty:
+        with st.expander(
+            ui.t("Kayıt ve dışlama detayları", "Record and exclusion details")
+        ):
+            if sample is not None:
+                text_table(
+                    columns_for(
+                        ui, data.features(base, variant, split)[0].iloc[[sample]]
+                    )
+                )
+            if not dropped.empty:
+                counts = (
+                    dropped.reason.value_counts()
+                    .rename_axis(ui.t("Neden", "Reason"))
+                    .reset_index(name=ui.t("Pencere", "Windows"))
+                )
+                counts.iloc[:, 0] = counts.iloc[:, 0].map(
+                    lambda reason: (
+                        ui.name(REASONS, reason) if reason in REASONS else reason
+                    )
+                )
+                text_table(counts)
 
 
 def metric_name(ui, key):
@@ -702,29 +624,21 @@ def metric_name(ui, key):
 
 
 def model_page(ui):
-    heading(
-        ui.name(PAGES, "models"),
-        ui.t(
-            "Eda’nın sonuç dosyalarındaki ölçümleri veri seti ve algoritmaya göre karşılaştırın.",
-            "Compare measurements from Eda’s reports by dataset and algorithm.",
-        ),
-    )
+    heading(ui.name(PAGES, "models"), "", compact=True)
     runs = with_fallback(
         lambda: read_results("MOUSEGUARD_MODEL_RESULTS", "runs"), ui, warn=True
     )
     if runs:
-        variant = select(
-            data.VARIANTS, ui.t("Deney", "Experiment"), ui, "model-variant"
-        )
-        split = select(
-            data.SPLITS,
-            ui.t("Değerlendirme ayrımı", "Evaluation split"),
-            ui,
-            "model-split",
-            index=2,
-        )
-        algorithms = st.multiselect(
-            ui.t("Algoritmalar", "Algorithms"), ALGORITHMS, default=list(ALGORITHMS)
+        variant = experiment(ui, "model-variant", default=data.FULL)
+        split = split_control(ui, "model-split", default="test")
+        algorithms = (
+            st.segmented_control(
+                ui.t("Algoritmalar", "Algorithms"),
+                ALGORITHMS,
+                default=list(ALGORITHMS),
+                selection_mode="multi",
+            )
+            or []
         )
         comparable = [
             r for r in runs if r["split"] == split and r["algorithm"] in algorithms
@@ -805,11 +719,16 @@ def model_page(ui):
     legacy = with_fallback(read_report, ui, warn=True)
     artifact = with_fallback(read_artifact_metadata, ui, warn=True)
     if not runs and not legacy:
-        note(
+        empty(
             ui.t(
-                "Henüz doğrulanmış deney sonucu yok. Sonuç dosyası bağlandığında ölçümler ve hata matrisleri burada görünür.",
-                "No verified experiment results yet. Connect a report to display measurements and confusion matrices.",
-            )
+                "Henüz doğrulanmış deney sonucu yok.",
+                "No verified experiment results yet.",
+            ),
+            ui.t(
+                "Eda’nın sonuç raporu bağlandığında ölçümler ve hata matrisleri görünür.",
+                "Measurements and confusion matrices appear when Eda’s report is connected.",
+            ),
+            "models",
         )
     if legacy:
         with st.expander(
@@ -838,22 +757,18 @@ def model_page(ui):
 
 
 def optimization(ui):
-    heading(
-        ui.name(PAGES, "optimization"),
-        ui.t(
-            "Önceden tamamlanan Optuna denemelerini ve parametre önemlerini inceleyin.",
-            "Inspect completed Optuna trials and parameter importances.",
-        ),
-    )
+    heading(ui.name(PAGES, "optimization"), "", compact=True)
     studies = with_fallback(
         lambda: read_results("MOUSEGUARD_OPTUNA_RESULTS", "studies"), ui, warn=True
     )
     if not studies:
-        note(
+        empty(
+            ui.t("Henüz Optuna sonucu yok.", "No Optuna results yet."),
             ui.t(
-                "Henüz Optuna sonucu yok. Sonuç dosyası bağlandığında denemeler burada görünür.",
-                "No Optuna results yet. Trials appear when a result file is connected.",
-            )
+                "Doğrulanmış bir çalışma bağlandığında deneme geçmişi ve kayıtlı parametre önemleri görünür.",
+                "Trial history and recorded parameter importances appear when a verified study is connected.",
+            ),
+            "optimization",
         )
         return
     index = st.selectbox(
@@ -919,31 +834,17 @@ def optimization(ui):
 
 def capture(ui, source):
     live = source == "live"
-    heading(
-        ui.name(PAGES, source),
+    heading(ui.name(PAGES, source), "", compact=True)
+    st.caption(
         ui.t(
-            "İşaretli alandaki dört hedefe veya doğrulama kutusuna fareyle ilerleyin."
+            "Tarayıcıda hareket kaydı · Model sonucu bekleniyor."
             if live
-            else "Doğrudan tıklama, sabit hızlı doğru ve köşeli test rotasını karşılaştırın.",
-            "Use your mouse to reach four targets or the verification checkbox inside the test area."
+            else "Kontrollü sentetik hareket örnekleri.",
+            "Browser movement capture · Model results pending."
             if live
-            else "Compare a direct click, a constant-speed line, and a fixed path with corners.",
-        ),
+            else "Controlled synthetic motion examples.",
+        )
     )
-    if live:
-        note(
-            ui.t(
-                "Canlı tahmin için doğrulanmış model bağlantısı bekleniyor. Kayıt tarayıcı belleğinde başlar.",
-                "Live predictions require a verified model integration. Recording starts in browser memory.",
-            )
-        )
-    else:
-        note(
-            ui.t(
-                "Sentetik senaryolar bu stüdyonun Canvas oynatıcısında çalışır. Çizgi sabit adım ve zaman farkı, köşeli rota yön değişimi, doğrudan tıklama ise hareketsiz etkileşim örneğidir.",
-                "Synthetic scenarios run inside this studio’s Canvas player. The line uses fixed steps and intervals, the cornered route changes direction, and the direct click has no movement.",
-            )
-        )
     value = canvas(
         view=source,
         identity=f"{source}/{ui.lang}",
@@ -985,42 +886,83 @@ def capture(ui, source):
 
 
 def about(ui):
-    heading(
-        ui.name(PAGES, "about"),
-        ui.t(
-            "İki fazlı fare davranışı araştırması ve deneylerin sınırları.",
-            "A two-phase study of mouse behaviour and its experimental limits.",
+    subtitle = ui.t(
+        "Makine Öğrenmesi Tabanlı Fare Hareketlerinden İnsan ve Bot Tespiti",
+        "Machine learning–based human and bot detection from mouse movements",
+    )
+    campus = ui.t(
+        "İzmir Bakırçay Üniversitesi · Bilgisayar Mühendisliği · 2026",
+        "İzmir Bakırçay University · Computer Engineering · 2026",
+    )
+    workflow_label = ui.t("Araştırma akışı", "Research workflow")
+    tech_label = ui.t("Kullanılan teknolojiler", "Technologies in use")
+    model_runs = (
+        with_fallback(lambda: read_results("MOUSEGUARD_MODEL_RESULTS", "runs"), ui)
+        or []
+    )
+    studies = (
+        with_fallback(lambda: read_results("MOUSEGUARD_OPTUNA_RESULTS", "studies"), ui)
+        or []
+    )
+    steps = (
+        ("datasets", ui.t("Veri hazırlama", "Data preparation"), True),
+        ("segmentation", ui.t("Segmentasyon", "Segmentation"), True),
+        ("models", ui.t("Model eğitimi", "Model training"), bool(model_runs)),
+        (
+            "optimization",
+            ui.t("Bayes optimizasyonu", "Bayesian optimization"),
+            bool(studies),
         ),
     )
-    st.subheader(ui.t("Akademik yöntem", "Research method"))
-    st.write(
-        ui.t(
-            "MouseGuard ML, insan, orta düzey bot ve gelişmiş bot sınıflarında fare hareketini inceler. Oturumlar segmentasyondan önce gruplarına göre ayrılır. Yedi deney aynı sekiz hareket özelliğini Eda’nın özgün hesaplama hücrelerinden alır.",
-            "MouseGuard ML studies mouse movement in human, moderate-bot, and advanced-bot sessions. Groups are assigned to splits before segmentation. All seven experiments derive the same eight movement features from Eda’s original calculation cells.",
-        )
+    workflow = "".join(
+        f"<li>{icon(key)}<div><strong>{name}</strong>"
+        f"<small>{ui.t('Hazır', 'Ready') if complete else ui.t('Sonuç bekleniyor', 'Results pending')}</small></div></li>"
+        for key, name, complete in steps
     )
-    st.subheader(ui.t("Araştırma sınırlamaları", "Research limitations"))
-    st.write(
-        ui.t(
-            "Katılımcı kimlikleri doğrulanamadığı için kişi düzeyinde bağımsızlık bilinmiyor. Sınıf dağılımları ve bir oturumun ürettiği pencere sayısı değişken. Phase 1 tıklamalarının saati eksik. Koordinatlar özgün ekran biriminde korunuyor.",
-            "Participant-level independence is unknown because identities could not be verified. Class distributions and window counts per session vary. Phase 1 clicks lack timestamps. Coordinates retain their original screen units.",
+    technologies = []
+    for mark, name in (
+        ("streamlit", "Streamlit"),
+        ("pandas", "pandas"),
+        ("plotly", "Plotly"),
+        ("javascript", "JavaScript Canvas"),
+    ):
+        svg = HERE / "assets" / f"tech-{mark}.svg"
+        artwork = (
+            f'<span class="tech-mark" aria-hidden="true" style="--tech:url(data:image/svg+xml;base64,{asset(svg.name)})"></span>'
+            if svg.is_file()
+            else ""
         )
-    )
-    st.subheader(ui.t("Veri kaynağı ve teknoloji", "Data source and technology"))
-    st.write(
-        ui.t(
-            "Iliou ve arkadaşları (2021) · Web Bot Detection Dataset · CC BY-NC-SA 2.0. Studio, Streamlit, pandas, Plotly ve JavaScript Canvas kullanır.",
-            "Iliou et al. (2021) · Web Bot Detection Dataset · CC BY-NC-SA 2.0. Studio uses Streamlit, pandas, Plotly, and JavaScript Canvas.",
-        )
-    )
-    st.markdown(
-        ui.t(
-            "[Veri seti](https://m4d.iti.gr/web-bot-detection-dataset/) · [Makale](https://doi.org/10.1145/3447815) · [Lisans](https://creativecommons.org/licenses/by-nc-sa/2.0/)",
-            "[Dataset](https://m4d.iti.gr/web-bot-detection-dataset/) · [Paper](https://doi.org/10.1145/3447815) · [License](https://creativecommons.org/licenses/by-nc-sa/2.0/)",
-        )
-    )
-    st.subheader(ui.t("Geliştiriciler", "Developers"))
+        technologies.append(f"<li>{artwork}{name}</li>")
+    st.html(f"""
+        <section class="project-identity">
+          <span class="research-mark" aria-hidden="true"></span>
+          <div><h1>MouseGuard ML</h1><p>{subtitle}</p><small>{campus}</small></div>
+        </section>
+        <ol class="project-workflow" aria-label="{workflow_label}">{workflow}</ol>
+        <ul class="project-tech" aria-label="{tech_label}">{"".join(technologies)}</ul>
+    """)
     people(ui)
+    st.html(f"""
+      <nav class="project-sources" aria-label="{ui.t("Kaynaklar", "Sources")}">
+        <a href="https://m4d.iti.gr/web-bot-detection-dataset/" target="_blank" rel="noopener noreferrer">{ui.t("Veri kaynağı", "Dataset")}</a>
+        <a href="https://doi.org/10.1145/3447815" target="_blank" rel="noopener noreferrer">{ui.t("Makale", "Paper")}</a>
+        <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener noreferrer">{ui.t("Lisans", "License")}</a>
+        <a href="https://github.com/edakarakocc/MouseGuardML" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    """)
+    with st.expander(ui.t("Metodoloji ve sınırlamalar", "Methodology and limitations")):
+        st.write(
+            ui.t(
+                "Phase 1 ve Phase 2 ortak havuzda kullanılır. Kaynak fazı metadata’da korunur. Phase 1 tıklama zamanları eksik olduğu için tıklama temelli deney yalnızca Phase 2 içerir. Oturumlar segmentasyondan önce grupları bazında ayrılır. Yedi deney Eda’nın özgün hesaplama hücrelerinden çıkan sekiz hareket özelliğini paylaşır.",
+                "Phase 1 and Phase 2 share one pool, with source phase retained in metadata. Before-click samples come from Phase 2 because Phase 1 lacks click timestamps. Sessions are split by group before segmentation. The seven experiments use eight movement features from Eda’s original notebook cells.",
+            )
+        )
+        st.write(
+            ui.t(
+                "Katılımcı düzeyinde bağımsızlık doğrulanamadı. Sınıf dağılımları ve oturum başına düşen pencere sayısı değişken. Yörüngeler özgün koordinat ve zaman ölçeklerini kullanır. Kaynak veri Iliou ve arkadaşlarının Web Bot Detection Dataset koleksiyonudur (2021, CC BY-NC-SA 2.0).",
+                "Participant-level independence could not be verified. Class distributions and windows per session vary. Trajectories use original coordinate and time scales. The source is the Web Bot Detection Dataset by Iliou et al. (2021, CC BY-NC-SA 2.0).",
+            )
+        )
 
 
 def main():

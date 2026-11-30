@@ -1,4 +1,5 @@
 const english = new Map(Object.entries({
+  "Kayıt": "Record",
   "Fare hareketi çalışma alanı": "Mouse movement workspace",
   "MouseGuard yörünge bileşeni": "MouseGuard trajectory player",
   "Segment hızı": "Segment speed",

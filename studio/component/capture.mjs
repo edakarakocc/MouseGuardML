@@ -16,7 +16,7 @@ function download(recording) {
 }
 
 export function mountCapture(parent, publish) {
-  const root = element("section", null, "shell");
+  const root = element("section", null, "shell capture");
   const controls = element("div", null, "capture-bar");
   const field = element("div", null, "capture-field");
   const canvas = element("canvas", null, "board");
@@ -58,7 +58,11 @@ export function mountCapture(parent, publish) {
   const [modeLabel, modeInput] = selector(t("Test"), {
     quick: t("Kutucuk testi"), session: t("Dört hedef testi"),
   }, reset);
-  controls.append(modeLabel, startButton, stopButton, resetButton, replayButton, saveButton, jsonButton);
+  const recorder = element("div", null, "capture-actions");
+  const recording = element("div", null, "capture-actions");
+  recorder.append(modeLabel, startButton, stopButton, resetButton);
+  recording.append(replayButton, saveButton, jsonButton);
+  controls.append(recorder, recording);
   root.append(controls, field, metrics, status);
   parent.append(root, replayArea);
 
@@ -242,7 +246,7 @@ export function mountLab(parent, publish) {
   const sample = element("div");
   let player = null;
   let fixture = localFixture("route");
-  const root = element("section", null, "shell");
+  const root = element("section", null, "shell lab");
   const controls = element("div", null, "capture-bar");
   const [label, choice] = selector(t("Yerel senaryo"), {
     click: t("Doğrudan tıklama"), line: t("Doğrusal hareket"), route: t("Sabit test yörüngesi"),

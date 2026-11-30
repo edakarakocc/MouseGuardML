@@ -169,7 +169,7 @@ function graph(parent, title, series, trace) {
   };
 }
 
-function displaySlot(parent, trace, scale, bounds, invalidate, compact) {
+function displaySlot(parent, trace, scale, bounds, invalidate, compact, onSelect) {
   const wrapper = element("section", null, "slot");
   if (trace.label) wrapper.dataset.label = trace.label;
   const heading = element("h2", trace.title);
@@ -193,7 +193,18 @@ function displaySlot(parent, trace, scale, bounds, invalidate, compact) {
     {values: trace.points.map(point => point[0]), ink: "#3274f1"},
     {values: trace.points.map(point => point[1]), ink: "#e47f34"},
   ], trace);
-  wrapper.append(heading, canvas, legend);
+  const header = element("header", null, "slot-header");
+  header.append(heading);
+  if (trace.options?.length) {
+    const select = element("select");
+    select.setAttribute("aria-label", `${trace.title} · ${t("Kayıt")}`);
+    const options = document.createDocumentFragment();
+    for (const id of trace.options) options.append(new Option("#" + (id + 1), id, id === trace.selected, id === trace.selected));
+    select.append(options);
+    select.addEventListener("change", () => onSelect(trace.label, Number(select.value)));
+    header.append(select);
+  }
+  wrapper.append(header, canvas, legend);
   if (!compact) wrapper.append(plots);
   parent.append(wrapper);
 
@@ -372,11 +383,12 @@ function setPlayerIcon(control, icon, label) {
   }
 }
 
-export function mountPlayer(parent, traces, {startFull = false, compact = false} = {}) {
+export function mountPlayer(parent, traces, {startFull = false, compact = false, onSelect = () => {}} = {}) {
   const prepared = traces.map(prepare);
   const duration = Math.max(0, ...prepared.map(trace => trace.duration / trace.visualScale));
   const maximums = groupScale(prepared);
   const root = element("section", null, compact ? "shell compact" : "shell");
+  if (traces.some(trace => trace.options)) root.classList.add("analysis");
   const toolbar = element("div", null, "toolbar");
   const timeline = element("div", null, "timeline");
   const area = element("div", null, "slots");
@@ -388,7 +400,7 @@ export function mountPlayer(parent, traces, {startFull = false, compact = false}
                  multiplier: 1, playing: false, previous: null, animation: null};
   const comparable = prepared.every(trace => trace.source === "archive" && trace.unit === prepared[0].unit);
   const shared = comparable ? [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...prepared.map(trace => trace.bounds[i]))) : null;
-  const slots = prepared.map((trace, i) => displaySlot(area, trace, maximums[i], shared || trace.bounds, draw, compact));
+  const slots = prepared.map((trace, i) => displaySlot(area, trace, maximums[i], shared || trace.bounds, draw, compact, onSelect));
   const play = playerButton("play", t("Oynat"), toggle, true);
   const restart = playerButton("restart", t("Başa dön"), () => seek(0));
   const backward = playerButton("backward", t("Geri sar"), () => seek(state.time - 5), false, "5s");

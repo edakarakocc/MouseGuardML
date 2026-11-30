@@ -45,14 +45,14 @@ def sidebar(ui, page, pages, icon, brand):
         f'<aside class="mg-sidebar" id="mg-sidebar" aria-label="{name}">'
         f'<div class="mg-sidebar-brand">{brand}<span>{ui.t("Araştırma Stüdyosu", "Research Studio")}</span></div>'
         f'<nav aria-label="{name}">{"".join(groups)}</nav>'
-        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.4.0</span></p></aside>'
+        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.5.0</span></p></aside>'
     )
 
 
 def wordmark(handle):
     if handle == "ilhanbuilds":
         return '<span class="ilhan"><b>/</b>ilhan<b>builds</b></span>'
-    return '<span class="eda">edakarakocc</span>'
+    return '<span class="eda"><b>/</b>eda<b>karakocc</b></span>'
 
 
 def landing(ui, stats, icon):

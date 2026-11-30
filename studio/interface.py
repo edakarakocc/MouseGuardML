@@ -212,15 +212,9 @@ def people(ui):
             f"<article>{wordmark(handle)}<strong>{name}</strong><div>{links}</div></article>"
         )
     st.html('<div class="research-people">' + "".join(cards) + "</div>")
-    st.caption(
-        ui.t(
-            "İzmir Bakırçay Üniversitesi · Bilgisayar Mühendisliği · 2026",
-            "İzmir Bakırçay University · Computer Engineering · 2026",
-        )
-    )
 
 
-def plot(fig, ui, *, height=310):
+def plot(fig, ui, *, height=310, **options):
     fig.update_layout(
         height=height,
         margin=dict(l=20, r=14, t=14, b=26),
@@ -237,14 +231,17 @@ def plot(fig, ui, *, height=310):
     )
     fig.update_xaxes(gridcolor="#39323A" if ui.dark else "#E4DBDF", automargin=True)
     fig.update_yaxes(gridcolor="#39323A" if ui.dark else "#E4DBDF", automargin=True)
-    st.plotly_chart(
-        fig, theme=None, config={"displayModeBar": False, "locale": ui.lang}
+    return st.plotly_chart(
+        fig,
+        theme=None,
+        config={"displayModeBar": False, "locale": ui.lang},
+        **options,
     )
 
 
 def distribution(frame, ui, *, group=None, count="samples"):
     target = ui.t("Örnek", "Samples")
-    colors = dict(zip([ui.label(key) for key in CLASSES], ui.colors))
+    colors = dict(zip([ui.label(key) for key in CLASSES], ui.colors, strict=True))
     data = frame.assign(class_label=frame.label.map(ui.label)).rename(
         columns={count: target}
     )
