@@ -4,7 +4,7 @@ Bu rehber iki fazdan oluşturulan yerel deneyler içindir. Eda'nın akademik kod
 
 ## Nereden başlamalı?
 
-Eda'nın kullanacağı 21 CSV `datasets/ml_ready_8features/` altındadır. Her deney klasöründe `train.csv`, `validation.csv`, `test.csv` ve `metadata.json` bulunur. İlk sekiz sütun sırasıyla `movement_count`, `total_time`, `total_distance`, `max_speed`, `min_speed`, `avg_speed`, `straightness` ve `speed_std` değerleridir. Dokuzuncu sütun hedef sınıf `label` değeridir.
+Eda'nın kullanacağı 21 CSV [datasets/ml_ready_8features](../datasets/ml_ready_8features/) altındadır. Her deney klasöründe `train.csv`, `validation.csv` ve `test.csv` bulunur. İlk sekiz sütun sırasıyla `movement_count`, `total_time`, `total_distance`, `max_speed`, `min_speed`, `avg_speed`, `straightness` ve `speed_std` değerleridir. Dokuzuncu sütun hedef sınıf `label` değeridir. Aşağıdaki yörünge örneği için gereken `metadata.json` ve segment manifestleri yerel hazırlama adımlarında üretilir.
 
 | Deney klasörü | Örnek birimi | Train | Validation | Test |
 |---|---|---:|---:|---:|
@@ -99,7 +99,9 @@ Her deney için modeli ayrı eğitin. Eğitim verisi parametre öğrenimi, valid
 - `data_quality_report.json` denetim sonuçları ve ret nedenlerinin sınıflara göre dökümüdür. `feature_schema.json` sütun sırasını ve birimleri tanımlar.
 - `file_inventory.csv` 265 özgün arşiv dosyası ile 303 üretilen veri ve metadata dosyasının tam göreli yolunu, boyutunu ve SHA-256 özetini verir. Envanter kendi özetini içermez.
 
-Eda, kendi bilgisayarında bu dalın kodunu ve özgün ZIP'i kullanabilir. Temiz bir Windows kurulumunda proje kökünde `py -3.12 -m venv .venv` ile ortam oluşturulur. Doğrulanan ortam Python 3.12, pandas 2.3.3 ve NumPy 2.5.5 içerir. Boş ortamın bağımlılıkları `.\.venv\Scripts\python.exe -m pip install pandas==2.3.3 numpy==2.5.5` ile kurulabilir. Aşağıdaki komutlar ZIP'in masaüstünde bulunduğunu varsayar.
+Yayımlanan CSV'ler doğrudan pandas ile okunabilir. Yörünge metadata'sı üretmek için `git worktree add --detach ../MouseGuardML-rebuild 5c6bec50e4e23fad39d2b9bf87c18160f6acc825` komutuyla yayımlanan CSV'lerin bulunmadığı ayrı bir çalışma ağacı açın. Ardından `../MouseGuardML-rebuild` dizininde aşağıdaki adımları uygulayın. Önceki yerel teslimatın CSV ve metadata dosyalarının ikisi de mevcutsa aynı adımlar mevcut çalışma ağacında çalışır.
+
+Temiz bir Windows kurulumunda ilgili proje kökünde `py -3.12 -m venv .venv` ile ortam oluşturulur. Doğrulanan ortam Python 3.12, pandas 2.3.3 ve NumPy 2.5.5 içerir. Boş ortamın bağımlılıkları `.\.venv\Scripts\python.exe -m pip install pandas==2.3.3 numpy==2.5.5` ile kurulabilir. Aşağıdaki komutlar ZIP'in masaüstünde bulunduğunu varsayar.
 
 ```powershell
 $archive = Join-Path ([Environment]::GetFolderPath('Desktop')) 'web_bot_detection_dataset.zip'
@@ -111,6 +113,12 @@ $archive = Join-Path ([Environment]::GetFolderPath('Desktop')) 'web_bot_detectio
 .\.venv\Scripts\python.exe -B -m unittest discover -s dataset_tools -p 'test_*.py' -v
 ```
 
-İlk kurulumda `prepare.py` kaynak envanterini oluşturur. Önceki görevin yerel teslimatı zaten varsa doğrudan `export_8features.py` ile başlayabilirsiniz. Dışa aktarım kaynak özetlerini, sabit ayrımı ve 21 segment manifestini denetler. Geçici dizindeki 21 CSV ve yedi metadata dosyası doğrulanınca yeni klasör bütün olarak yayımlanır. `--reproduce` baştan üretip her çıktının SHA-256 değerini karşılaştırır. Örnek düzeyindeki dosyalar ve metadata içindeki oturum kimlikleri yerelde tutulur.
+İlk kurulumda `prepare.py` kaynak envanterini oluşturur. Önceki görevin yerel teslimatı zaten varsa doğrudan `export_8features.py` ile başlayabilirsiniz. Dışa aktarım kaynak özetlerini, sabit ayrımı ve 21 segment manifestini denetler. Geçici dizindeki 21 CSV ve yedi metadata dosyası doğrulanınca çıktı klasörü oluşturulur. `--reproduce` baştan üretip her çıktının SHA-256 değerini karşılaştırır. Ham kayıtlar, segment manifestleri ve oturum metadata'sı yerelde tutulur.
 
-Veri kümesi Christos Iliou, Theodoros Kostoulas, Theodora Tsikrika, Vasilis Katos, Stefanos Vrochidis ve Ioannis Kompatsiaris'in çalışmasına aittir. Araştırma grubunun kaynağı CC BY-NC-SA 2.0 lisansına bağlantı verir. Yeniden kullanımda atıf, ticari olmayan kullanım ve uyarlamaların aynı lisansla paylaşılması koşulları vardır. Ham veri, kişiyle ilişkilendirilebilecek kayıtlar ve örnek düzeyindeki türevler yerelde tutulur. [Veri ve atıf bilgisi](https://m4d.iti.gr/web-bot-detection-dataset/) · [Lisans](https://creativecommons.org/licenses/by-nc-sa/2.0/)
+## Veri atfı ve lisansı
+
+Yayımlanan 21 CSV, Christos Iliou, Theodoros Kostoulas, Theodora Tsikrika, Vasilis Katos, Stefanos Vrochidis ve Ioannis Kompatsiaris'in *Web Bot Detection Dataset* veri kümesinin uyarlamasıdır. MouseGuard ML, iki fazın kayıtlarını kalite denetiminden geçirdi, oturumları eğitim, doğrulama ve test olarak ayırdı ve yedi deney düzeninde sekiz hareket özelliği ile sınıf etiketini dışa aktardı. [Özgün veri kümesi](https://m4d.iti.gr/web-bot-detection-dataset/)
+
+Araştırma atfı için Iliou ve arkadaşları (2021), *Detection of Advanced Web Bots by Combining Web Logs with Mouse Behavioural Biometrics*, Digital Threats 2(3), Article 24. [Yayın ve DOI](https://doi.org/10.1145/3447815)
+
+Bu 21 CSV **CC BY-NC-SA 2.0 Generic** kapsamında dağıtılır. Yeniden paylaşımda kaynak ve lisans atfını koruyun, yaptığınız değişiklikleri belirtin ve uyarlamaları aynı lisansla paylaşın. Lisans ticari olmayan kullanıma izin verir. [Lisans özeti](https://creativecommons.org/licenses/by-nc-sa/2.0/) · [Lisans metni](https://creativecommons.org/licenses/by-nc-sa/2.0/legalcode)
