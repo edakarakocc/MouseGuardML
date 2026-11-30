@@ -1,3 +1,4 @@
+import {locale, secondsUnit, t, unit} from "./i18n.mjs";
 import {color, localFixture, rate} from "./geometry.mjs";
 import {button, clickMarker, dot, element, grid, line, mountPlayer, selector, size} from "./player.mjs";
 
@@ -20,16 +21,16 @@ export function mountCapture(parent, publish) {
   const field = element("div", null, "capture-field");
   const canvas = element("canvas", null, "board");
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Canlı fare yörüngesi");
+  canvas.setAttribute("aria-label", t("Canlı fare yörüngesi"));
   const stage = element("div", null, "stage");
-  const target = button("Hedef 1", onTarget);
+  const target = button(t("Hedef") + " 1", onTarget);
   const checkLabel = element("label");
   const check = element("input");
   check.type = "checkbox";
   check.addEventListener("change", () => {
-    if (check.checked) stop("Kutucuk işaretlendi. Kayıt tamamlandı.");
+    if (check.checked) stop(t("Kutucuk işaretlendi. Kayıt tamamlandı."));
   });
-  checkLabel.append(check, document.createTextNode("İnsan doğrulama kutucuğu"));
+  checkLabel.append(check, document.createTextNode(t("İnsan doğrulama kutucuğu")));
   stage.append(checkLabel, target);
   field.append(canvas, stage);
 
@@ -37,24 +38,25 @@ export function mountCapture(parent, publish) {
   const pointMetric = element("span");
   const clickMetric = element("span");
   const durationMetric = element("span");
-  metrics.append(pointMetric, clickMetric, durationMetric);
+  const speedMetric = element("span");
+  metrics.append(pointMetric, clickMetric, durationMetric, speedMetric);
   const status = element("p", null, "note");
   status.setAttribute("role", "status");
   const replayArea = element("div", null, "replay");
-  const startButton = button("Kaydı başlat", start, "primary");
-  const stopButton = button("Durdur", () => stop("Kayıt durduruldu."));
-  const resetButton = button("Temizle", () => {
+  const startButton = button(t("Kaydı başlat"), start, "primary");
+  const stopButton = button(t("Durdur"), () => stop(t("Kayıt durduruldu.")));
+  const resetButton = button(t("Temizle"), () => {
     reset();
     publish({schema: 1, action: "clear"});
   });
-  const replayButton = button("Tekrar oynat", replay);
-  const saveButton = button("Explorer’a kaydet", () => {
+  const replayButton = button(t("Tekrar oynat"), replay);
+  const saveButton = button(t("Explorer’a kaydet"), () => {
     publish({...payload(), action: "save", request: Date.now()});
-    status.textContent = "Kayıt analiz oturumuna gönderildi.";
+    status.textContent = t("Kayıt analiz oturumuna gönderildi.");
   });
-  const jsonButton = button("JSON indir", () => download(payload()));
-  const [modeLabel, modeInput] = selector("Test", {
-    quick: "Quick Test", session: "Session Test",
+  const jsonButton = button(t("JSON indir"), () => download(payload()));
+  const [modeLabel, modeInput] = selector(t("Test"), {
+    quick: t("Kutucuk testi"), session: t("Dört hedef testi"),
   }, reset);
   controls.append(modeLabel, startButton, stopButton, resetButton, replayButton, saveButton, jsonButton);
   root.append(controls, field, metrics, status);
@@ -92,7 +94,7 @@ export function mountCapture(parent, publish) {
     check.disabled = target.disabled = !active;
     if (active && modeInput.value === "session") {
       const [x, y] = TARGETS[targetIndex];
-      target.textContent = `Hedef ${targetIndex + 1} / ${TARGETS.length}`;
+      target.textContent = `${t("Hedef")} ${targetIndex + 1} / ${TARGETS.length}`;
       target.style.left = `${x}%`;
       target.style.top = `${y}%`;
     }
@@ -119,8 +121,8 @@ export function mountCapture(parent, publish) {
     instructions();
     updateControls();
     status.textContent = modeInput.value === "quick"
-      ? "Kaydı başlatın ve işaretçiyi alan içinde kullanarak kutucuğa ilerleyin."
-      : "Kaydı başlatın ve ekrana gelen dört hedefi sırayla seçin.";
+      ? t("Kaydı başlatın ve işaretçiyi alan içinde kullanarak kutucuğa ilerleyin.")
+      : t("Kaydı başlatın ve ekrana gelen dört hedefi sırayla seçin.");
     schedule();
   }
 
@@ -132,7 +134,7 @@ export function mountCapture(parent, publish) {
     captureHeight = field.clientHeight;
     instructions();
     updateControls();
-    status.textContent = "Kayıt açık. Yalnızca işaretli alan içindeki fare olayları kaydediliyor.";
+    status.textContent = t("Kayıt açık. Yalnızca işaretli alan içindeki fare olayları kaydediliyor.");
     schedule();
   }
 
@@ -149,7 +151,7 @@ export function mountCapture(parent, publish) {
   function onTarget() {
     if (!active) return;
     targetIndex += 1;
-    if (targetIndex === TARGETS.length) stop("Dört hedef tamamlandı.");
+    if (targetIndex === TARGETS.length) stop(t("Dört hedef tamamlandı."));
     else instructions();
   }
 
@@ -167,7 +169,7 @@ export function mountCapture(parent, publish) {
     const point = normalize(event);
     if (points.length && point[2] < points.at(-1)[2]) return;
     points.push(point);
-    if (points.length >= 20_000) stop("Hareket sınırına ulaşıldı. Kayıt durduruldu.");
+    if (points.length >= 20_000) stop(t("Hareket sınırına ulaşıldı. Kayıt durduruldu."));
     schedule();
   });
   function addClick(event) {
@@ -179,7 +181,7 @@ export function mountCapture(parent, publish) {
     if (clicks.length && point[2] < clicks.at(-1)[2]) return;
     clicks.push([...point, kind]);
     if (kind in counters) counters[kind] += 1;
-    if (clicks.length >= 500) stop("Tıklama sınırına ulaşıldı.");
+    if (clicks.length >= 500) stop(t("Tıklama sınırına ulaşıldı."));
     schedule();
   }
   field.addEventListener("click", addClick, true);
@@ -203,17 +205,20 @@ export function mountCapture(parent, publish) {
     cursor = points.length;
     ctx.drawImage(trail, 0, 0);
     for (const click of clicks) clickMarker(ctx, ...project(click), click[3]);
-    pointMetric.textContent = `${points.length.toLocaleString("tr-TR")} hareket`;
+    pointMetric.textContent = `${points.length.toLocaleString(locale())} ${t("hareket")}`;
     clickMetric.textContent = `L ${counters.left} · R ${counters.right}`;
-    if (active && now - origin >= 600_000) stop("On dakikalık süreye ulaşıldı.");
-    durationMetric.textContent = `${((active ? now - origin : elapsed) / 1000).toFixed(1)} sn · 0–3 k/ms renk ölçeği`;
+    if (active && now - origin >= (modeInput.value === "session" ? 30_000 : 60_000)) stop(t("Test süresi doldu."));
+    durationMetric.textContent = `${((active ? now - origin : elapsed) / 1000).toLocaleString(locale(), {maximumFractionDigits: 1})} ${secondsUnit()}`;
+    const latest = points.length > 1 ? rate(points.at(-2), points.at(-1)) : null;
+    const speed = latest === null ? "—" : latest.toLocaleString(locale(), {maximumFractionDigits: 2});
+    speedMetric.textContent = `${t("Hız")} ${speed} ${unit()}/ms · ${t("renk aralığı")} 0–3`;
     if (active) schedule();
   }
 
   function replay() {
     if (player) player.stop();
     player = mountPlayer(replayArea, [{
-      title: "Kayıt oynatma", source: "live", points, clicks, unit: "ms", ticksPerSecond: 1000,
+      title: t("Kayıt oynatma"), source: "live", points, clicks, unit: "ms", ticksPerSecond: 1000,
     }]);
     replayArea.querySelector("button.primary")?.click();
   }
@@ -239,11 +244,11 @@ export function mountLab(parent, publish) {
   let fixture = localFixture("route");
   const root = element("section", null, "shell");
   const controls = element("div", null, "capture-bar");
-  const [label, choice] = selector("Yerel senaryo", {
-    click: "Doğrudan tıklama", line: "Doğrusal hareket", route: "Sabit test yörüngesi",
+  const [label, choice] = selector(t("Yerel senaryo"), {
+    click: t("Doğrudan tıklama"), line: t("Doğrusal hareket"), route: t("Sabit test yörüngesi"),
   }, render);
   choice.value = "route";
-  controls.append(label, button("Sentetik kaydı Explorer’a kaydet", () => {
+  controls.append(label, button(t("Sentetik kaydı Explorer’a kaydet"), () => {
     publish({schema: 1, ...fixture, action: "save", request: Date.now()});
   }, "primary"));
   root.append(controls, sample);
@@ -252,7 +257,7 @@ export function mountLab(parent, publish) {
     player?.stop();
     fixture = localFixture(choice.value);
     player = mountPlayer(sample, [{
-      title: "Yerel sentetik kayıt", source: "lab", ...fixture, unit: "ms", ticksPerSecond: 1000,
+      title: t("Yerel sentetik kayıt"), source: "lab", ...fixture, unit: "ms", ticksPerSecond: 1000,
     }], {startFull: true});
   }
   render();

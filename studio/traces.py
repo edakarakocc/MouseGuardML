@@ -18,6 +18,7 @@ class Trace:
     unit: str = "kaynak birimi"
     click_counts: tuple | None = None
     ticks_per_second: float | None = None
+    window_ms: int | None = None
 
     def component_data(self):
         return dict(
@@ -28,6 +29,7 @@ class Trace:
             unit=self.unit,
             clickCounts=self.click_counts,
             ticksPerSecond=self.ticks_per_second,
+            windowMs=self.window_ms,
         )
 
 
@@ -65,6 +67,7 @@ def make_trace(
     unit="kaynak birimi",
     click_counts=None,
     ticks_per_second=None,
+    window_ms=None,
 ):
     return Trace(
         title,
@@ -74,6 +77,7 @@ def make_trace(
         unit,
         click_counts,
         ticks_per_second,
+        window_ms,
     )
 
 

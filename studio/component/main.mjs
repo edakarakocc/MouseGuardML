@@ -1,5 +1,6 @@
 import {mountCapture, mountLab} from "./capture.mjs";
 import {mountPlayer} from "./player.mjs";
+import {setLanguage, t} from "./i18n.mjs";
 
 const app = document.getElementById("app");
 let view = null;
@@ -12,6 +13,10 @@ window.addEventListener("message", event => {
   if (event.source !== window.parent || event.data?.type !== "streamlit:render") return;
   const args = event.data.args;
   if (!args) return;
+  setLanguage(args.lang);
+  document.documentElement.lang = args.lang === "en" ? "en" : "tr";
+  app.setAttribute("aria-label", t("Fare hareketi çalışma alanı"));
+  document.title = t("MouseGuard yörünge bileşeni");
   const theme = args.dark ? "dark" : "light";
   const themeChanged = document.documentElement.dataset.theme !== theme;
   document.documentElement.dataset.theme = theme;
@@ -20,7 +25,7 @@ window.addEventListener("message", event => {
     view?.stop();
     if (args.view === "live") view = mountCapture(app, value);
     else if (args.view === "lab") view = mountLab(app, value);
-    else view = mountPlayer(app, args.traces);
+    else view = mountPlayer(app, args.traces, {compact: args.compact, startFull: true});
   } else if (themeChanged) view?.refresh();
 });
 

@@ -1,3 +1,4 @@
+import {locale, t, unit} from "./i18n.mjs";
 import {clockStep, color, cursorAt, formatTime, groupScale, lastAt, palette, prepare} from "./geometry.mjs";
 
 export function element(tag, text, className) {
@@ -126,8 +127,8 @@ function graph(parent, title, series, trace) {
         layer.clearRect(0, 0, w, h);
         layer.font = "10px system-ui";
         layer.fillStyle = css("--muted");
-        layer.fillText(max.toLocaleString("tr-TR", {maximumFractionDigits: 2}), 0, 13);
-        layer.fillText(min.toLocaleString("tr-TR", {maximumFractionDigits: 2}), 0, h - 12);
+        layer.fillText(max.toLocaleString(locale(), {maximumFractionDigits: 2}), 0, 13);
+        layer.fillText(min.toLocaleString(locale(), {maximumFractionDigits: 2}), 0, h - 12);
         layer.fillText("0", 37, h - 1);
         const endLabel = formatTime(trace.duration, trace);
         layer.fillText(endLabel, Math.max(47, w - layer.measureText(endLabel).width - 3), h - 1);
@@ -168,13 +169,13 @@ function graph(parent, title, series, trace) {
   };
 }
 
-function displaySlot(parent, trace, scale, invalidate) {
+function displaySlot(parent, trace, scale, bounds, invalidate, compact) {
   const wrapper = element("section", null, "slot");
   if (trace.source === "archive") wrapper.dataset.label = trace.title;
   const heading = element("h2", trace.title);
   const canvas = element("canvas", null, "board");
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `${trace.title} fare yörüngesi`);
+  canvas.setAttribute("aria-label", `${trace.title} ${t("fare yörüngesi")}`);
   const legend = element("div", null, "legend");
   const swatch = element("span", null, "swatch");
   swatch.setAttribute("aria-hidden", "true");
@@ -187,12 +188,13 @@ function displaySlot(parent, trace, scale, invalidate) {
   const readout = element("span", null, "readout");
   legend.append(swatch, scaleText, readout);
   const plots = element("div", null, "plots");
-  const speedPlot = graph(plots, `Segment hızı · k/${trace.unit}`, [{values: trace.rates, ink: "#3274f1"}], trace);
-  const xyPlot = graph(plots, "Koordinat · X mavi, Y turuncu", [
+  const speedPlot = graph(plots, `${t("Segment hızı")} · ${unit()}/${trace.unit}`, [{values: trace.rates, ink: "#3274f1"}], trace);
+  const xyPlot = graph(plots, t("Koordinat · X mavi, Y turuncu"), [
     {values: trace.points.map(point => point[0]), ink: "#3274f1"},
     {values: trace.points.map(point => point[1]), ink: "#e47f34"},
   ], trace);
-  wrapper.append(heading, canvas, legend, plots);
+  wrapper.append(heading, canvas, legend);
+  if (!compact) wrapper.append(plots);
   parent.append(wrapper);
 
   const trail = element("canvas");
@@ -207,10 +209,10 @@ function displaySlot(parent, trace, scale, invalidate) {
   const heat = new Map();
   const counts = trace.clickCounts || ["left", "right"].map(
     kind => trace.clicks.filter(click => click[3] === kind).length);
-  const frameLegend = `${trace.points.length.toLocaleString("tr-TR")} nokta · L ${counts[0]} · R ${counts[1]}`;
+  const frameLegend = `${trace.points.length.toLocaleString(locale())} ${t("nokta")} · L ${counts[0]} · R ${counts[1]}`;
 
   function project(point) {
-    const [x0, y0, x1, y1] = trace.bounds;
+    const [x0, y0, x1, y1] = bounds;
     const margin = Math.min(30, canvas.width * .1);
     const fitted = Math.min((canvas.width - 2 * margin) / Math.max(x1 - x0, 1),
                             (canvas.height - 2 * margin) / Math.max(y1 - y0, 1)) * state.zoom;
@@ -329,23 +331,22 @@ function displaySlot(parent, trace, scale, invalidate) {
         ctx.stroke();
       }
       swatch.hidden = !["speed", "time", "density"].includes(mode);
-      const text = mode === "speed" ? `0–${scale.toLocaleString("tr-TR", {maximumFractionDigits: 3})} k/${trace.unit}`
+      const text = mode === "speed" ? `0–${scale.toLocaleString(locale(), {maximumFractionDigits: 3})} ${unit()}/${trace.unit}`
         : mode === "time" ? `0–${formatTime(trace.duration, trace)}`
-          : mode === "density" ? `1–${Math.max(1, heatPeak)} nokta/hücre · log renk` : "";
+          : mode === "density" ? `1–${Math.max(1, heatPeak)} ${t("nokta/hücre · log renk")}` : "";
       if (scaleText.textContent !== text) scaleText.textContent = text;
       const status = `${frameLegend} · ${formatTime(Math.min(time, trace.duration), trace)}`;
       if (readout.textContent !== status) readout.textContent = status;
-      speedPlot.draw(time);
-      xyPlot.draw(time);
+      if (!compact) { speedPlot.draw(time); xyPlot.draw(time); }
     },
   };
 }
 
-export function mountPlayer(parent, traces, {startFull = false} = {}) {
+export function mountPlayer(parent, traces, {startFull = false, compact = false} = {}) {
   const prepared = traces.map(prepare);
   const duration = Math.max(0, ...prepared.map(trace => trace.duration / trace.visualScale));
   const maximums = groupScale(prepared);
-  const root = element("section", null, "shell");
+  const root = element("section", null, compact ? "shell compact" : "shell");
   const toolbar = element("div", null, "toolbar");
   const timeline = element("div", null, "timeline");
   const area = element("div", null, "slots");
@@ -355,23 +356,35 @@ export function mountPlayer(parent, traces, {startFull = false} = {}) {
 
   const state = {time: startFull ? duration : 0, mode: "speed", full: startFull, arrows: false,
                  multiplier: 1, playing: false, previous: null, animation: null};
-  const slots = prepared.map((trace, i) => displaySlot(area, trace, maximums[i], draw));
-  const play = button("Oynat", toggle, "primary");
-  const restart = button("Başa dön", () => seek(0));
+  const comparable = prepared.every(trace => trace.source === "archive" && trace.unit === prepared[0].unit);
+  const shared = comparable ? [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...prepared.map(trace => trace.bounds[i]))) : null;
+  const slots = prepared.map((trace, i) => displaySlot(area, trace, maximums[i], shared || trace.bounds, draw, compact));
+  const play = button(t("Oynat"), toggle, "primary");
+  const restart = button(t("Başa dön"), () => seek(0));
+  const backward = button("−5 s", () => seek(state.time - 5));
+  backward.setAttribute("aria-label", t("Geri sar"));
+  const forward = button("+5 s", () => seek(state.time + 5));
+  forward.setAttribute("aria-label", t("İleri sar"));
+  const fullscreen = button("⛶", async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (root.requestFullscreen) await root.requestFullscreen().catch(() => root.classList.toggle("expanded"));
+    else root.classList.toggle("expanded");
+  });
+  fullscreen.setAttribute("aria-label", t("Tam ekran incele"));
   const rates = [["0.5", "0,5×"], ["1", "1×"], ["2", "2×"], ["5", "5×"], ["10", "10×"]];
-  const [speedLabel, speedSelect] = selector("Oynatma hızı", {}, v => { state.multiplier = Number(v); });
+  const [speedLabel, speedSelect] = selector(t("Oynatma hızı"), {}, v => { state.multiplier = Number(v); });
   for (const [value, name] of rates) speedSelect.add(new Option(name, value, value === "1", value === "1"));
-  const [mode] = selector("Görünüm", {
-    speed: "Hız", plain: "Tek renk", time: "Zaman", points: "Noktalar", density: "Yoğunluk",
+  const [mode] = selector(t("Görünüm"), {
+    speed: t("Hız"), plain: t("Tek renk"), time: t("Zaman"), points: t("Noktalar"), density: t("Yoğunluk"),
   }, value => {
     state.mode = value;
     draw();
   });
-  const full = button("Tam yörünge", () => {
+  const full = button(t("Tam yörünge"), () => {
     state.full = !state.full;
     draw();
   });
-  const arrows = button("Yön", () => {
+  const arrows = button(t("Yön"), () => {
     state.arrows = !state.arrows;
     draw();
   });
@@ -380,21 +393,21 @@ export function mountPlayer(parent, traces, {startFull = false} = {}) {
     draw();
   }
   const closer = button("+", () => zoom(1.35));
-  closer.setAttribute("aria-label", "Yakınlaştır");
+  closer.setAttribute("aria-label", t("Yakınlaştır"));
   const farther = button("−", () => zoom(1 / 1.35));
-  farther.setAttribute("aria-label", "Uzaklaştır");
-  toolbar.append(play, restart, speedLabel, mode, full, arrows, element("span", null, "spacer"),
-                 farther, closer, button("Görünümü sıfırla", () => zoom(0)));
+  farther.setAttribute("aria-label", t("Uzaklaştır"));
+  toolbar.append(play, restart, backward, forward, speedLabel, mode, full, arrows, element("span", null, "spacer"),
+                 farther, closer, button(t("Görünümü sıfırla"), () => zoom(0)), fullscreen);
   const slider = element("input");
   slider.type = "range";
   slider.min = "0";
   slider.max = String(duration || .001);
   slider.step = "0.001";
-  slider.setAttribute("aria-label", "Zaman çizelgesi");
+  slider.setAttribute("aria-label", t("Zaman çizelgesi"));
   slider.addEventListener("input", () => seek(Number(slider.value)));
   const timeOutput = element("output");
   timeOutput.setAttribute("aria-live", "off");
-  timeline.append(element("span", "Zaman"), slider, timeOutput);
+  timeline.append(element("span", t("Zaman")), slider, timeOutput);
   const clock = prepared.find(trace => trace.duration / trace.visualScale === duration);
   const fmt = value => formatTime(value * clock.visualScale, clock);
   play.disabled = slider.disabled = restart.disabled = !duration;
@@ -407,7 +420,7 @@ export function mountPlayer(parent, traces, {startFull = false} = {}) {
     if (timeOutput.textContent !== shown) timeOutput.textContent = shown;
     full.setAttribute("aria-pressed", String(state.full));
     arrows.setAttribute("aria-pressed", String(state.arrows));
-    play.textContent = state.playing ? "Duraklat" : state.time > 0 && state.time < duration ? "Devam et" : "Oynat";
+    play.textContent = state.playing ? t("Duraklat") : state.time > 0 && state.time < duration ? t("Devam et") : t("Oynat");
   }
 
   function frame(now) {
@@ -428,7 +441,10 @@ export function mountPlayer(parent, traces, {startFull = false} = {}) {
   function toggle() {
     if (state.playing) pause();
     else {
-      if (state.time >= duration) state.time = 0;
+      if (state.time >= duration) {
+        state.time = 0;
+        state.full = false;
+      }
       state.playing = true;
       state.previous = null;
       state.animation = requestAnimationFrame(frame);
