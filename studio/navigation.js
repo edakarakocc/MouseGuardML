@@ -66,16 +66,6 @@
     }, options);
   }
 
-  top.querySelector(".full-control")?.addEventListener("click", async event => {
-    const control = event.currentTarget;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await html.requestFullscreen();
-    } catch {
-      control.disabled = true;
-    }
-  }, options);
-
   document.addEventListener("keydown", event => {
     if (mobile.matches && html.dataset.mgSidebar === "open" && menu && rail) {
       if (event.key === "Escape") {
@@ -90,17 +80,6 @@
           : (index + targets.length + (event.shiftKey ? -1 : 1)) % targets.length;
         event.preventDefault();
         targets[next].focus();
-      }
-    }
-    if (top.dataset.present !== "1" || event.altKey || event.ctrlKey || event.metaKey ||
-        event.target.closest("input, select, textarea, button, a, [contenteditable], [role='slider']")) return;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      const controls = document.querySelectorAll(".st-key-present-controls button");
-      const button = controls[event.key === "ArrowLeft" ? 0 : 1];
-      if (button && !button.disabled) {
-        event.preventDefault();
-        button.click();
-        scrollTop();
       }
     }
   }, options);

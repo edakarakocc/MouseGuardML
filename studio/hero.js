@@ -2,149 +2,154 @@
   const canvas = document.querySelector(".mg-hero-canvas");
   if (!canvas) return;
   window.mouseguardHero?.();
-
-  const context = canvas.getContext("2d");
-  const background = document.createElement("canvas");
-  const plane = background.getContext("2d");
+  const ctx = canvas.getContext("2d");
+  const backdrop = document.createElement("canvas");
+  const bg = backdrop.getContext("2d");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M 7 84 C 13 82 16 68 23 69 S 27 77 35 70 S 41 45 49 49 S 57 57 63 44 S 72 19 78 25 S 84 32 93 12");
-  const length = path.getTotalLength();
-  const points = Array.from({length: 180}, (_, index) => path.getPointAtLength(length * index / 179));
-  const cycle = 8400;
-  let drawing = 0;
-  let shown = false;
-  let width = 0;
-  let height = 0;
+  const ns = "http://www.w3.org/2000/svg";
+  const tracks = [
+    ["human", "M 0 80 C 7 80 10 20 19 29 S 29 75 37 65 S 48 16 56 28 S 61 47 69 36 S 80 12 87 22 S 93 55 100 45"],
+    ["moderate", "M 0 78 L 29 55 L 47 55 L 70 40 L 100 21"],
+    ["advanced", "M 0 80 C 14 65 15 19 31 30 S 52 75 63 48 S 76 17 100 20"],
+  ].map(([key, shape]) => {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", shape);
+    const length = path.getTotalLength();
+    return {key, title: canvas.dataset[key], points: Array.from({length: 145},
+      (_, index) => path.getPointAtLength(length * index / 144))};
+  });
+
+  let frame = 0, visible = false, start = 0, width = 0, height = 0, left = 0;
   let theme;
-  let cssBackground;
 
-  function projection(point) {
-    return [22 + (width - 44) * point.x / 100, 13 + (height - 35) * point.y / 100];
+  function point(pos, lane) {
+    const stride = height / tracks.length;
+    return [left + (width - left - 30) * pos.x / 100,
+      lane * stride + 13 + (stride - 26) * pos.y / 100];
   }
 
-  function line(ctx, list, ink, thickness) {
-    ctx.beginPath();
-    for (const [index, point] of list.entries()) {
-      const [x, y] = projection(point);
-      if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  function line(surface, points, lane, end, color, size) {
+    surface.beginPath();
+    for (let index = 0; index <= end; index++) {
+      const [x, y] = point(points[index], lane);
+      if (index === 0) surface.moveTo(x, y); else surface.lineTo(x, y);
     }
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = thickness;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.stroke();
+    surface.lineWidth = size;
+    surface.lineJoin = surface.lineCap = "round";
+    surface.strokeStyle = color;
+    surface.stroke();
   }
 
-  function endpoint(ctx, point, ink) {
-    const [x, y] = projection(point);
-    ctx.beginPath();
-    ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = cssBackground;
-    ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+  function mark(surface, x, y, ink, radius, square = false) {
+    surface.fillStyle = ink;
+    if (square) surface.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    else {
+      surface.beginPath();
+      surface.arc(x, y, radius, 0, Math.PI * 2);
+      surface.fill();
+    }
   }
 
-  function measure() {
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+  function paint(ratio) {
+    if (!width || !height) return;
+    ctx.drawImage(backdrop, 0, 0, width, height);
+    tracks.forEach(({points, key}, lane) => {
+      let progress = ratio;
+      if (key === "human") progress = ratio + Math.sin(ratio * Math.PI * 6) * .036;
+      if (key === "moderate") progress = Math.floor(ratio * 16) / 16;
+      if (key === "advanced") progress = ratio + Math.sin(ratio * Math.PI * 2) * .04;
+      const end = Math.max(0, Math.min(144, Math.round(progress * 144)));
+      const ink = theme[key];
+      line(ctx, points, lane, end, ink, 2.25);
+      if (key === "moderate") {
+        for (let i = 0; i <= end; i += 9) mark(ctx, ...point(points[i], lane), ink, 1.7, true);
+      }
+      const [x, y] = point(points[end], lane);
+      mark(ctx, x, y, ink, 4);
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 3);
+      ctx.lineTo(x + 13, y + 9);
+      ctx.lineTo(x + 8, y + 10);
+      ctx.lineTo(x + 10, y + 15);
+      ctx.lineTo(x + 7, y + 16);
+      ctx.lineTo(x + 5, y + 11);
+      ctx.lineTo(x + 2, y + 14);
+      ctx.closePath();
+      ctx.fillStyle = theme.cursor;
+      ctx.fill();
+      ctx.strokeStyle = theme.floor;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    });
+  }
+
+  function resize() {
+    const pixel = Math.min(2, devicePixelRatio || 1);
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height) return;
-    canvas.width = background.width = Math.round(width * ratio);
-    canvas.height = background.height = Math.round(height * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    plane.setTransform(ratio, 0, 0, ratio, 0, 0);
+    left = width < 400 ? 91 : 125;
+    canvas.width = backdrop.width = Math.round(width * pixel);
+    canvas.height = backdrop.height = Math.round(height * pixel);
+    ctx.setTransform(pixel, 0, 0, pixel, 0, 0);
+    bg.setTransform(pixel, 0, 0, pixel, 0, 0);
     const style = getComputedStyle(canvas);
-    theme = Object.fromEntries(["floor", "grid", "detail", "path", "ghost", "cursor"]
-      .map(name => [name, style.getPropertyValue("--canvas-" + name).trim()]));
-    cssBackground = theme.floor;
-    plane.fillStyle = cssBackground;
-    plane.fillRect(0, 0, width, height);
-    plane.strokeStyle = theme.grid;
-    plane.lineWidth = 1;
-    plane.beginPath();
-    const step = width > 430 ? 28 : 21;
-    for (let x = 22.5; x < width - 12; x += step) {
-      plane.moveTo(x, 13);
-      plane.lineTo(x, height - 22);
+    theme = Object.fromEntries(["floor", "grid", "cursor", "human", "moderate", "advanced"]
+      .map(key => [key, style.getPropertyValue("--canvas-" + key).trim()]));
+    bg.fillStyle = theme.floor;
+    bg.fillRect(0, 0, width, height);
+    bg.strokeStyle = theme.grid;
+    bg.beginPath();
+    const stride = height / tracks.length;
+    for (let x = left + .5; x < width - 16; x += 24) {
+      bg.moveTo(x, 0);
+      bg.lineTo(x, height);
     }
-    for (let y = 13.5; y < height - 17; y += step) {
-      plane.moveTo(22, y);
-      plane.lineTo(width - 14, y);
+    for (let lane = 1; lane < tracks.length; lane++) {
+      bg.moveTo(0, stride * lane + .5);
+      bg.lineTo(width, stride * lane + .5);
     }
-    plane.stroke();
-    plane.fillStyle = theme.detail;
-    plane.font = "10px ui-monospace, monospace";
-    plane.fillText("X", width - 20, height - 8);
-    plane.fillText("Y", 10, 20);
-    line(plane, points, theme.ghost, 1.35);
-    endpoint(plane, points[0], theme.path);
-    paint(reduced.matches ? 1 : 0.75);
+    bg.stroke();
+    bg.font = "700 " + (width < 400 ? "10px" : "12px") + " Manrope, sans-serif";
+    bg.textBaseline = "middle";
+    tracks.forEach(({title, key, points}, lane) => {
+      const color = theme[key];
+      bg.globalAlpha = .24;
+      line(bg, points, lane, 144, color, 1.4);
+      bg.globalAlpha = 1;
+      const y = (lane + .5) * stride;
+      mark(bg, 15, y, color, 3);
+      bg.fillText(title, 24, y);
+    });
+    paint(reduced.matches ? 1 : .58);
   }
 
-  function paint(fraction) {
-    if (!width || !height) return;
-    context.drawImage(background, 0, 0, width, height);
-    const step = Math.max(1, Math.round(fraction * (points.length - 1)));
-    line(context, points.slice(0, step + 1), theme.path, 2.7);
-    const [x, y] = projection(points[step]);
-    context.strokeStyle = theme.path;
-    context.lineWidth = 1;
-    context.beginPath();
-    context.arc(x, y, 7.5, 0, Math.PI * 2);
-    context.stroke();
-    context.beginPath();
-    context.moveTo(x + 2, y + 2);
-    context.lineTo(x + 19, y + 11);
-    context.lineTo(x + 12, y + 13);
-    context.lineTo(x + 14, y + 20);
-    context.lineTo(x + 10, y + 21);
-    context.lineTo(x + 7, y + 14);
-    context.lineTo(x + 4, y + 18);
-    context.closePath();
-    context.fillStyle = theme.cursor;
-    context.fill();
-    context.lineWidth = 1.4;
-    context.strokeStyle = theme.floor;
-    context.stroke();
-  }
-
-  let start = 0;
   function animate(now) {
-    if (!shown || reduced.matches || document.hidden) {
-      drawing = 0;
+    if (!visible || reduced.matches || document.hidden) {
+      frame = 0;
       if (reduced.matches) paint(1);
       return;
     }
-    if (!start) start = now - cycle * 0.45;
-    const progress = Math.min(1, ((now - start) % cycle) / 6200);
-    paint(0.06 + progress * 0.94);
-    drawing = requestAnimationFrame(animate);
+    if (!start) start = now - 2200;
+    paint(Math.min(1, ((now - start) % 7900) / 5900));
+    frame = requestAnimationFrame(animate);
   }
 
   function sync() {
-    if (!drawing && shown && !document.hidden && !reduced.matches) {
-      drawing = requestAnimationFrame(animate);
-    } else if (reduced.matches) {
-      paint(1);
-    }
+    if (reduced.matches) paint(1);
+    else if (visible && !document.hidden && !frame) frame = requestAnimationFrame(animate);
   }
 
-  const resize = new ResizeObserver(measure);
-  resize.observe(canvas);
-  const observer = new IntersectionObserver(([entry]) => {
-    shown = entry.isIntersecting;
-    sync();
-  });
-  observer.observe(canvas);
+  const resizeObserver = new ResizeObserver(resize);
+  const intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+  resizeObserver.observe(canvas);
+  intersection.observe(canvas);
   reduced.addEventListener("change", sync);
   document.addEventListener("visibilitychange", sync);
   window.mouseguardHero = () => {
-    resize.disconnect();
-    observer.disconnect();
-    cancelAnimationFrame(drawing);
+    resizeObserver.disconnect();
+    intersection.disconnect();
+    cancelAnimationFrame(frame);
     reduced.removeEventListener("change", sync);
     document.removeEventListener("visibilitychange", sync);
   };

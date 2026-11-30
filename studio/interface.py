@@ -30,12 +30,10 @@ PAGES = {
     "lab": ("Bot Laboratuvarı", "Bot Lab"),
     "about": ("Proje Hakkında", "About"),
 }
-FLOW = ("overview", "datasets", "trajectories", "segmentation", "models", "live")
 
 GLYPHS = {
     "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
     "moon": '<path d="M20.9 13.25A9 9 0 0 1 10.75 3.1 9 9 0 1 0 20.9 13.25Z"/>',
-    "fullscreen": '<path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/>',
     "menu": '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 5v14"/>',
     "arrow": '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     "play": '<path d="M7 4.5v15l12-7.5L7 4.5Z"/>',
@@ -75,7 +73,6 @@ def icon(name):
 class UI:
     lang: str
     dark: bool
-    presenting: bool
 
     def t(self, tr, en):
         return en if self.lang == "en" else tr
@@ -95,7 +92,7 @@ class UI:
     @property
     def colors(self):
         return (
-            ("#54C4AA", "#F1BC70", "#E687A8")
+            ("#54C4AA", "#F1BC70", "#D28AA5")
             if self.dark
             else ("#18705F", "#975400", "#9D3055")
         )
@@ -112,9 +109,8 @@ def shell():
     ui = UI(
         "en" if params.get("lang") == "en" else "tr",
         params.get("theme") != "light",
-        requested is not None and params.get("present") == "1",
     )
-    choices = FLOW if ui.presenting else tuple(PAGES)
+    choices = tuple(PAGES)
     page = requested if requested in choices or requested is None else "overview"
     mode = "dark" if ui.dark else "light"
     lang_button = ui.t("EN", "TR")
@@ -142,65 +138,38 @@ def shell():
     menu = (
         f'<button type="button" class="mg-icon-button mg-menu-control" aria-controls="mg-sidebar" '
         f'aria-expanded="false" aria-label="{collapse_label}" title="{collapse_label}">{icon("menu")}</button>'
-        if page and not ui.presenting
+        if page
         else ""
     )
     context = (
         f'<span class="mg-crumb"><span>{ui.t("Stüdyo", "Studio")}</span><span aria-hidden="true">/</span>{ui.name(PAGES, page)}</span>'
-        if page and not ui.presenting
+        if page
         else brand
     )
-    present_label = (
-        ui.t("Sunumdan çık", "Exit presentation")
-        if ui.presenting
-        else ui.t("Sunum modu", "Presentation")
-    )
-    full_label = ui.t("Tam ekran", "Fullscreen")
     action = (
         f'<a class="mg-button mg-primary mg-enter" href="{address(ui, "overview")}">'
         f"{ui.t('Stüdyoya giriş', 'Enter studio')}{icon('arrow')}</a>"
         if page is None
-        else f'<a class="mg-button mg-tertiary" href="{address(ui, page, present=not ui.presenting)}">{present_label}</a>'
-        f'<button class="mg-icon-button full-control" type="button" aria-label="{full_label}" title="{full_label}">{icon("fullscreen")}</button>'
+        else ""
     )
-    section = (
-        "landing" if page is None else "presentation" if ui.presenting else "studio"
-    )
+    section = "landing" if page is None else "studio"
     content = (
-        f'<header class="research-top" data-mode="{mode}" data-language="{ui.lang}" data-present="{int(ui.presenting)}" '
+        f'<header class="research-top" data-mode="{mode}" data-language="{ui.lang}" '
         f'data-section="{section}" data-favicon="{asset("favicon.svg")}">'
         f'<div class="mg-top-inner"><div class="mg-top-start">{menu}{context}</div><nav class="research-actions" '
         f'aria-label="{ui.t("Uygulama seçenekleri", "App controls")}">'
-        f'<a class="mg-icon-button mg-language" href="{address(ui, page, lang=lang_button.lower(), present=ui.presenting)}" '
+        f'<a class="mg-icon-button mg-language" href="{address(ui, page, lang=lang_button.lower())}" '
         f'aria-label="{ui.t("İngilizce", "Türkçe")}">{lang_button}</a>'
-        f'<a class="mg-icon-button" href="{address(ui, page, theme=mode_button, present=ui.presenting)}" aria-label="{theme_label}" title="{theme_label}">'
+        f'<a class="mg-icon-button mg-theme" href="{address(ui, page, theme=mode_button)}" aria-label="{theme_label}" title="{theme_label}">'
         f"{icon('sun' if ui.dark else 'moon')}</a>"
         f'<a class="mg-github" href="{REPO_URL}" target="_blank" rel="noopener noreferrer" aria-label="GitHub">{icon("github")}<span>GitHub</span></a>'
         f"{action}</nav></div></header>"
     )
-    if page and not ui.presenting:
+    if page:
         content += sidebar(ui, page, PAGES, icon, brand)
     st.html(content + f"<script>{SHORTCUTS}</script>", unsafe_allow_javascript=True)
 
-    if ui.presenting:
-        with st.container(
-            key="present-controls", horizontal=True, vertical_alignment="center"
-        ):
-            index = FLOW.index(page)
-            st.button(
-                ui.t("← Önceki", "← Previous"),
-                disabled=index == 0,
-                on_click=navigate,
-                args=(FLOW[index - 1],),
-            )
-            st.caption(f"{index + 1} / {len(FLOW)} · {ui.name(PAGES, page)}")
-            st.button(
-                ui.t("Sonraki →", "Next →"),
-                disabled=index == len(FLOW) - 1,
-                on_click=navigate,
-                args=(FLOW[(index + 1) % len(FLOW)],),
-            )
-    elif page:
+    if page:
         if st.session_state.get("nav_page") != page:
             st.session_state.nav_page = page
         with st.container(key="research-nav"):
@@ -215,10 +184,10 @@ def shell():
     return ui, page
 
 
-def heading(title, subtitle):
-    st.html(
-        f'<div class="research-heading"><h1>{escape(title)}</h1><p>{escape(subtitle)}</p></div>'
-    )
+def heading(title, subtitle, *, compact=False):
+    style = "research-heading compact-heading" if compact else "research-heading"
+    copy = f"<p>{escape(subtitle)}</p>" if subtitle else ""
+    st.html(f'<div class="{style}"><h1>{escape(title)}</h1>{copy}</div>')
 
 
 def note(message):
@@ -253,14 +222,14 @@ def people(ui):
 
 def plot(fig, ui, *, height=310):
     fig.update_layout(
-        height=height + 45 if ui.presenting else height,
+        height=height,
         margin=dict(l=20, r=14, t=14, b=26),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(
             color="#EEEAF0" if ui.dark else "#231A1D",
             family="Manrope, sans-serif",
-            size=16 if ui.presenting else 13,
+            size=13,
         ),
         legend=dict(title=None, orientation="h", y=-0.23),
         colorway=ui.colors,

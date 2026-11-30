@@ -168,6 +168,7 @@ def trace_for(base, row, title, *, variant=FULL):
         unit="ms",
         ticks_per_second=1000,
         window_ms=int(row.end_ms) - start,
+        label=row.label,
     )
 
 

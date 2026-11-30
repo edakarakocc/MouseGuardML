@@ -18,15 +18,13 @@ GROUPS = (
 )
 
 
-def address(ui, page=None, *, lang=None, theme=None, present=False):
+def address(ui, page=None, *, lang=None, theme=None):
     params = {
         "lang": lang or ui.lang,
         "theme": theme or ("dark" if ui.dark else "light"),
     }
     if page:
         params["page"] = page
-    if present:
-        params["present"] = "1"
     return "?" + escape(urlencode(params))
 
 
@@ -47,7 +45,7 @@ def sidebar(ui, page, pages, icon, brand):
         f'<aside class="mg-sidebar" id="mg-sidebar" aria-label="{name}">'
         f'<div class="mg-sidebar-brand">{brand}<span>{ui.t("Araştırma Stüdyosu", "Research Studio")}</span></div>'
         f'<nav aria-label="{name}">{"".join(groups)}</nav>'
-        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.3.0</span></p></aside>'
+        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.4.0</span></p></aside>'
     )
 
 
@@ -144,7 +142,17 @@ def landing(ui, stats, icon):
           <span class="mg-specimen-tag">{
         ui.t("Temsili animasyon", "Illustrative animation")
     }</span></figcaption>
-          <canvas class="mg-hero-canvas" aria-hidden="true"></canvas>
+          <canvas class="mg-hero-canvas" role="img"
+            aria-label="{
+        ui.t(
+            "İnsan, orta düzey bot ve gelişmiş bot için üç temsili yörünge",
+            "Three illustrative trajectories for human, moderate bot and advanced bot",
+        )
+    }"
+            data-human="{ui.t("İnsan", "Human")}" data-moderate="{
+        ui.t("Orta bot", "Moderate bot")
+    }"
+            data-advanced="{ui.t("Gelişmiş bot", "Advanced bot")}"></canvas>
           <div class="mg-specimen-footer"><span><i></i>{
         ui.t("Hareket izi", "Motion path")
     }</span><span>{ui.t("Yön", "Direction")} {icon("arrow")}</span></div>

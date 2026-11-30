@@ -171,7 +171,7 @@ function graph(parent, title, series, trace) {
 
 function displaySlot(parent, trace, scale, bounds, invalidate, compact) {
   const wrapper = element("section", null, "slot");
-  if (trace.source === "archive") wrapper.dataset.label = trace.title;
+  if (trace.label) wrapper.dataset.label = trace.label;
   const heading = element("h2", trace.title);
   const canvas = element("canvas", null, "board");
   canvas.setAttribute("role", "img");
@@ -342,6 +342,36 @@ function displaySlot(parent, trace, scale, bounds, invalidate, compact) {
   };
 }
 
+const controls = {
+  play: '<path d="m8 5 11 7-11 7z"/>',
+  pause: '<path d="M9 5v14m6-14v14"/>',
+  restart: '<path d="M3 6v12m6-6 11-6v12z"/>',
+  backward: '<path d="m10 7-5 5 5 5m-5-5h9a5 5 0 0 1 5 5"/>',
+  forward: '<path d="m14 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5"/>',
+  fullscreen: '<path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4"/>',
+};
+
+function playerButton(icon, label, action, primary = false, amount = "") {
+  const control = button("", action, primary ? "player-icon primary" : "player-icon");
+  const mark = element("span", null, "player-glyph");
+  mark.setAttribute("aria-hidden", "true");
+  control.append(mark);
+  if (amount) control.append(element("small", amount));
+  setPlayerIcon(control, icon, label);
+  return control;
+}
+
+function setPlayerIcon(control, icon, label) {
+  if (control.dataset.icon !== icon) {
+    control.firstChild.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + controls[icon] + '</svg>';
+    control.dataset.icon = icon;
+  }
+  if (control.getAttribute("aria-label") !== label) {
+    control.setAttribute("aria-label", label);
+    control.title = label;
+  }
+}
+
 export function mountPlayer(parent, traces, {startFull = false, compact = false} = {}) {
   const prepared = traces.map(prepare);
   const duration = Math.max(0, ...prepared.map(trace => trace.duration / trace.visualScale));
@@ -359,18 +389,15 @@ export function mountPlayer(parent, traces, {startFull = false, compact = false}
   const comparable = prepared.every(trace => trace.source === "archive" && trace.unit === prepared[0].unit);
   const shared = comparable ? [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...prepared.map(trace => trace.bounds[i]))) : null;
   const slots = prepared.map((trace, i) => displaySlot(area, trace, maximums[i], shared || trace.bounds, draw, compact));
-  const play = button(t("Oynat"), toggle, "primary");
-  const restart = button(t("Başa dön"), () => seek(0));
-  const backward = button("−5 s", () => seek(state.time - 5));
-  backward.setAttribute("aria-label", t("Geri sar"));
-  const forward = button("+5 s", () => seek(state.time + 5));
-  forward.setAttribute("aria-label", t("İleri sar"));
-  const fullscreen = button("⛶", async () => {
+  const play = playerButton("play", t("Oynat"), toggle, true);
+  const restart = playerButton("restart", t("Başa dön"), () => seek(0));
+  const backward = playerButton("backward", t("Geri sar"), () => seek(state.time - 5), false, "5s");
+  const forward = playerButton("forward", t("İleri sar"), () => seek(state.time + 5), false, "5s");
+  const fullscreen = playerButton("fullscreen", t("Tam ekran incele"), async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else if (root.requestFullscreen) await root.requestFullscreen().catch(() => root.classList.toggle("expanded"));
     else root.classList.toggle("expanded");
   });
-  fullscreen.setAttribute("aria-label", t("Tam ekran incele"));
   const rates = [["0.5", "0,5×"], ["1", "1×"], ["2", "2×"], ["5", "5×"], ["10", "10×"]];
   const [speedLabel, speedSelect] = selector(t("Oynatma hızı"), {}, v => { state.multiplier = Number(v); });
   for (const [value, name] of rates) speedSelect.add(new Option(name, value, value === "1", value === "1"));
@@ -396,8 +423,11 @@ export function mountPlayer(parent, traces, {startFull = false, compact = false}
   closer.setAttribute("aria-label", t("Yakınlaştır"));
   const farther = button("−", () => zoom(1 / 1.35));
   farther.setAttribute("aria-label", t("Uzaklaştır"));
-  toolbar.append(play, restart, backward, forward, speedLabel, mode, full, arrows, element("span", null, "spacer"),
-                 farther, closer, button(t("Görünümü sıfırla"), () => zoom(0)), fullscreen);
+  const transport = element("div", null, "transport");
+  transport.append(play, restart, backward, forward, speedLabel);
+  const viewing = element("div", null, "viewing");
+  viewing.append(mode, full, arrows, farther, closer, button(t("Görünümü sıfırla"), () => zoom(0)), fullscreen);
+  toolbar.append(transport, viewing);
   const slider = element("input");
   slider.type = "range";
   slider.min = "0";
@@ -407,10 +437,10 @@ export function mountPlayer(parent, traces, {startFull = false, compact = false}
   slider.addEventListener("input", () => seek(Number(slider.value)));
   const timeOutput = element("output");
   timeOutput.setAttribute("aria-live", "off");
-  timeline.append(element("span", t("Zaman")), slider, timeOutput);
+  timeline.append(timeOutput, slider);
   const clock = prepared.find(trace => trace.duration / trace.visualScale === duration);
   const fmt = value => formatTime(value * clock.visualScale, clock);
-  play.disabled = slider.disabled = restart.disabled = !duration;
+  play.disabled = slider.disabled = restart.disabled = backward.disabled = forward.disabled = !duration;
 
   function draw() {
     for (const slot of slots) slot.draw(state.time, state.mode, state.full, state.arrows);
@@ -420,7 +450,7 @@ export function mountPlayer(parent, traces, {startFull = false, compact = false}
     if (timeOutput.textContent !== shown) timeOutput.textContent = shown;
     full.setAttribute("aria-pressed", String(state.full));
     arrows.setAttribute("aria-pressed", String(state.arrows));
-    play.textContent = state.playing ? t("Duraklat") : state.time > 0 && state.time < duration ? t("Devam et") : t("Oynat");
+    setPlayerIcon(play, state.playing ? "pause" : "play", state.playing ? t("Duraklat") : state.time > 0 && state.time < duration ? t("Devam et") : t("Oynat"));
   }
 
   function frame(now) {

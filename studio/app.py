@@ -94,87 +94,95 @@ def with_fallback(action, ui, *, warn=False):
         return None
 
 
-def representative(base, variant, split, phase, ui):
-    rows = data.compare_rows(base, variant, split, phase)
+# Zero-based rows of verified Phase 2 five-second training segments.
+# Display choices only. See the Studio guide for the selection procedure.
+PREVIEW_ROWS = {"human": 7606, "moderate_bot": 6259, "advanced_bot": 6059}
+
+
+def preview_index(rows, label, variant, split, phase):
+    candidate = PREVIEW_ROWS[label]
+    if (variant, split, phase) == (
+        data.SHORT,
+        "train",
+        "phase2",
+    ) and candidate in rows.index:
+        if rows.at[candidate, "label"] == label:
+            return candidate
+    return rows.index[rows.label.eq(label)][0]
+
+
+def preview_note(ui):
+    return ui.t(
+        "Varsayılan örnekler · Phase 2, eğitim, 5 s. Sınıf başına en az 4 s ve 50 hareket içeren orta mesafeli, iki eksende belirgin yörüngeler.",
+        "Defaults · Phase 2, train, 5 s. Mid-distance recordings per class with at least 4 s, 50 movements, and visible spread in both axes.",
+    )
+
+
+def representative(base, ui):
+    rows = data.compare_rows(base, data.SHORT, "train", "phase2")
     if rows is None:
         return []
-    samples = rows.groupby("label", sort=False).head(1).set_index("label", drop=False)
     return [
-        data.trace_for(base, samples.loc[label], ui.label(label), variant=variant)
+        data.trace_for(
+            base,
+            rows.loc[preview_index(rows, label, data.SHORT, "train", "phase2")],
+            ui.label(label),
+            variant=data.SHORT,
+        )
         for label in data.CLASSES
-        if label in samples.index
+        if rows.label.eq(label).any()
     ]
 
 
 def overview(ui, base):
-    heading(
-        ui.t("Fare hareketinden davranışa", "From mouse movement to behaviour"),
-        ui.t(
-            "İnsan ve bot oturumlarını karşılaştırın. Aynı fare kaydından üretilen zaman pencerelerinin araştırmayı nasıl değiştirdiğini inceleyin.",
-            "Compare human and automated sessions. Explore how time windows from the same mouse recording shape the experiment.",
-        ),
-    )
+    heading(ui.name(PAGES, "overview"), "", compact=True)
     summary = with_fallback(lambda: data.summary(base), ui, warn=True)
     if summary is not None:
         totals = summary.loc[summary.variant.eq(data.FULL)]
-        facts(
-            [
-                (
-                    ui.t("Kabul edilen oturum", "Accepted sessions"),
-                    ui.n(int(totals.sessions.sum())),
-                ),
-                (
-                    ui.t("Deneysel veri seti", "Experimental datasets"),
-                    summary.variant.nunique(),
-                ),
-                (
-                    ui.t("Deneysel örnek", "Experimental samples"),
-                    ui.n(int(summary.samples.sum())),
-                ),
-                (ui.t("Hareket özelliği", "Movement features"), len(data.FEATURES)),
-                (ui.t("Sınıf", "Classes"), len(data.CLASSES)),
-            ]
+        stats = [
+            (ui.t("Oturum", "Sessions"), int(totals.sessions.sum())),
+            (
+                ui.t("Deneysel örnek", "Experimental samples"),
+                int(summary.samples.sum()),
+            ),
+            (ui.t("Veri seti", "Datasets"), summary.variant.nunique()),
+            (ui.t("Hareket özelliği", "Movement features"), len(data.FEATURES)),
+            (ui.t("Sınıf", "Classes"), len(data.CLASSES)),
+        ]
+        counts = summary.groupby("split").samples.sum()
+        items = [
+            (ui.name(data.SPLITS, split), int(counts[split])) for split in data.SPLITS
+        ]
+        values = "".join(
+            f"<div><dt>{label}</dt><dd>{ui.n(value)}</dd></div>"
+            for label, value in stats
         )
-        st.caption(
-            ui.t(
-                "Deneysel örnek sayısı farklı deneylerdeki satırları toplar. Bir oturum birden fazla örnek üretebilir.",
-                "The experimental count sums rows across datasets. A session can produce multiple samples.",
+        legend = "".join(
+            f"<span><i></i>{label} <b>{ui.n(count)}</b></span>"
+            for label, count in items
+        )
+        total = sum(count for _, count in items)
+        if total:
+            bars = "".join(
+                f'<span style="width:{count / total:.6%}"></span>' for _, count in items
             )
-        )
-        split_counts = summary.groupby("split").samples.sum()
-        facts(
-            [
-                (ui.name(data.SPLITS, split), ui.n(int(split_counts[split])))
-                for split in data.SPLITS
-            ]
-        )
-    left, right = st.columns(2)
-    left.button(
-        ui.t("Veri setlerini keşfet", "Explore datasets"),
-        type="primary",
-        on_click=navigate,
-        args=("datasets",),
-    )
-    right.button(
-        ui.t("Canlı testi aç", "Open live test"), on_click=navigate, args=("live",)
-    )
+            st.html(
+                f'<section class="research-summary"><dl>{values}</dl><div class="split-bar" aria-hidden="true">{bars}</div>'
+                f'<div class="split-labels">{legend}</div></section>'
+            )
     st.subheader(ui.t("Gerçek yörüngeler", "Recorded trajectories"))
-    traces = with_fallback(
-        lambda: representative(base, data.SHORT, "train", "phase2", ui), ui
-    )
+    traces = with_fallback(lambda: representative(base, ui), ui)
     if traces:
-        st.caption(
-            ui.t(
-                "Phase 2 · 5 saniyelik eğitim segmentleri · Her sınıftan bir kayıt",
-                "Phase 2 · Five-second training segments · One recording per class",
-            )
-        )
         show_traces(traces, ui, "overview-preview", compact=True)
+        st.caption(preview_note(ui))
     else:
         absent_trajectory(ui)
-    if not ui.presenting:
-        st.subheader(ui.t("Geliştiriciler", "Developers"))
-        people(ui)
+    st.caption(
+        ui.t(
+            "Örnek sayısı yedi deneyin satır toplamıdır.",
+            "Sample count is the row total across the seven experiments.",
+        )
+    )
 
 
 def columns_for(ui, frame):
@@ -398,13 +406,7 @@ def legacy_trajectory(ui):
 
 
 def trajectories(ui, base):
-    heading(
-        ui.name(PAGES, "trajectories"),
-        ui.t(
-            "Üç sınıfı aynı zaman ekseninde oynatın ve hareket yoğunluğunu inceleyin.",
-            "Play three classes on the same timeline and inspect movement density.",
-        ),
-    )
+    heading(ui.name(PAGES, "trajectories"), "", compact=True)
     request = st.session_state.pop("requested_trace", None)
     if request:
         experiment, partition, origin, label, index = request
@@ -412,7 +414,8 @@ def trajectories(ui, base):
         st.session_state["trace-split"] = partition
         st.session_state[f"trace-phase-{experiment}"] = origin
         st.session_state[f"trace-{experiment}-{partition}-{origin}-{label}"] = index
-    cols = st.columns(3)
+    filter_group = st.container(key="trace-filters")
+    cols = filter_group.columns(3)
     with cols[0]:
         variant = select(
             data.VARIANTS, ui.t("Deney", "Experiment"), ui, "trace-variant", index=2
@@ -434,7 +437,7 @@ def trajectories(ui, base):
         absent_trajectory(ui)
     else:
         features = data.features(base, variant, split)[0]
-        slots = st.columns(3)
+        slots = filter_group.columns(3)
         for idx, label in enumerate(data.CLASSES):
             options = rows.loc[rows.label.eq(label), "feature_row"].tolist()
             with slots[idx]:
@@ -446,11 +449,13 @@ def trajectories(ui, base):
                         )
                     )
                     continue
+                key = f"trace-{variant}-{split}-{phase}-{label}"
+                if key not in st.session_state:
+                    st.session_state[key] = preview_index(
+                        rows, label, variant, split, phase
+                    )
                 index = st.selectbox(
-                    ui.label(label),
-                    options,
-                    format_func=lambda n: f"#{n + 1}",
-                    key=f"trace-{variant}-{split}-{phase}-{label}",
+                    ui.label(label), options, format_func=lambda n: f"#{n + 1}", key=key
                 )
             row = rows.loc[index]
             trace = with_fallback(
@@ -463,15 +468,11 @@ def trajectories(ui, base):
                 feature_rows.append(features.iloc[index])
                 keys.append(str(index))
         if traces:
-            st.caption(
-                ui.t(
-                    "Geometriler aynı koordinat birimiyle çizilir ve görünüm ortak ölçek kullanır. Hız, koordinat birimi/ms cinsindendir. Tıklama işareti için kayıtlı konum ve zaman gerekir.",
-                    "Geometry uses source coordinates and a common display scale. Speed is in coordinate units/ms. Click markers require a recorded position and time.",
-                )
-            )
             show_traces(
                 traces, ui, f"compare-{variant}-{split}-{phase}-{'-'.join(keys)}"
             )
+            if (variant, split, phase) == (data.SHORT, "train", "phase2"):
+                st.caption(preview_note(ui))
             with st.expander(
                 ui.t("Seçilen kayıtların özellikleri", "Selected recording features"),
                 expanded=True,
@@ -502,9 +503,8 @@ def trajectories(ui, base):
             for src in picked
         ]
         show_traces(captures, ui, "saved-" + "-".join(picked))
-    if not ui.presenting:
-        with st.expander(ui.t("Özgün Faz 1 oynatıcı", "Original Phase 1 player")):
-            legacy_trajectory(ui)
+    with st.expander(ui.t("Özgün Faz 1 oynatıcı", "Original Phase 1 player")):
+        legacy_trajectory(ui)
 
 
 def window_figure(origin, full, accepted, rejected, current, ui):

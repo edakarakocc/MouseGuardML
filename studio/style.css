@@ -40,16 +40,16 @@
 .block-container { max-width:1440px; padding:1rem clamp(1.05rem,3.8vw,4rem) 3rem; }
 .research-mark { display:inline-block; width:35px; height:30px; background:center/contain no-repeat; }
 .research-heading { padding:clamp(.45rem,1.5vw,1.2rem) 0 .95rem; border-bottom:1px solid var(--line); }
-.research-heading h1 { font-size:clamp(1.9rem,3.65vw,3.12rem); line-height:1.12; letter-spacing:-.065em; padding:0; margin:0 0 .6rem; }
+.research-heading h1 { font-size:clamp(1.9rem,3.65vw,3.12rem); line-height:1.12; letter-spacing:-.041em; padding:0; margin:0 0 .6rem; }
 .research-heading p { max-width:73ch; color:var(--muted); font-size:clamp(.92rem,1.5vw,1.06rem); margin:0; }
 .research-note { background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); padding:.85rem 1rem; border-radius:5px; }
 .research-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:.65rem; }
 .research-facts > div,.research-people > article { padding:.85rem 1rem; background:var(--surface); border:1px solid var(--line); border-radius:6px; }
 .research-facts span { display:block; color:var(--muted); font-size:.83rem; font-family:Manrope,Inter,sans-serif; }
-.research-facts strong { display:block; margin-top:.3rem; font:800 clamp(1.55rem,3vw,2.35rem)/1.2 Manrope,Inter,sans-serif; letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
+.research-facts strong { display:block; margin-top:.3rem; font:800 clamp(1.55rem,3vw,2.35rem)/1.2 Manrope,Inter,sans-serif; letter-spacing:-.026em; font-variant-numeric:tabular-nums; }
 .research-people { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
 .research-people article { display:grid; grid-template-rows:2.75rem 1fr auto; }
-.research-people :is(.ilhan,.eda) { font:800 clamp(1.1rem,2.5vw,1.9rem)/1 Manrope,sans-serif; letter-spacing:-.065em; white-space:nowrap; }
+.research-people :is(.ilhan,.eda) { font:800 clamp(1.1rem,2.5vw,1.9rem)/1 Manrope,sans-serif; letter-spacing:-.041em; white-space:nowrap; }
 .research-people .ilhan b { color:var(--portfolio); }
 .research-people .ilhan b:first-child { margin-right:.12em; font-size:1.2em; }
 .research-people .eda { color:var(--accent); }
@@ -58,11 +58,53 @@
 .research-table table { border-collapse:collapse; min-width:100%; font: .82rem/1.45 Manrope,Inter,sans-serif; font-variant-numeric:tabular-nums; }
 .research-table :is(th,td) { padding:.62rem .7rem; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
 .research-table th { position:sticky; top:0; background:var(--surface); color:var(--ink); }
-.stApp:has(.research-top[data-present="1"]) .research-heading h1 { font-size:clamp(2.4rem,5vw,4.6rem); }
-.stApp:has(.research-top[data-present="1"]) .research-heading p { font-size:clamp(1.02rem,2vw,1.35rem); }
-.stApp:has(.research-top[data-present="1"]) .research-table table { font-size:1rem; }
-.stApp:has(.research-top[data-present="1"]) .research-facts span { font-size:1rem; }
 @media (max-width:600px) {
   .research-facts > div { padding:.72rem; }
   .research-people > article { padding:.75rem; }
+}
+
+/* Keep the complete selected label and its remove control inside each token. */
+.stApp [data-baseweb="select"] [data-baseweb="tag"] {
+  flex:0 0 auto; max-width:100%; min-width:0; gap:.25rem; border-radius:5px; padding-inline:7px;
+}
+.stApp [data-baseweb="tag"] > span[title] {
+  min-width:0; width:auto; max-width:none; text-indent:0; text-overflow:clip;
+  overflow:visible; line-height:1.35; white-space:nowrap; direction:ltr;
+}
+.stApp [data-baseweb="tag"] > span[aria-hidden] { flex:none; }
+.stApp [data-baseweb="select"] > div { min-height:38px; }
+.stApp [data-testid="stButton"] button { min-height:36px; }
+.research-table tbody tr:nth-child(even) { background:var(--side); }
+.research-table tbody tr:hover { background:var(--soft); }
+.stApp [data-testid="stPlotlyChart"] { border:1px solid var(--line); border-radius:7px; }
+.research-heading.compact-heading { padding:0 0 .72rem; }
+.research-heading.compact-heading h1 { font-size:clamp(1.64rem,3vw,2.65rem); margin:0; }
+.st-key-trace-filters [data-testid="stVerticalBlock"] { gap:.45rem; }
+.st-key-trace-filters label p { font-size:.79rem; }
+.research-summary {
+  border-block:1px solid var(--line); padding:0 0 11px; color:var(--ink);
+  --train:#8B2345; --validation:#9A788D; --test:#716A78;
+}
+.stApp .research-summary dl { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:0 0 9px; padding:0; }
+.research-summary dl div { display:flex; flex-direction:column-reverse; gap:3px; border-right:1px solid var(--line); padding:11px 15px; }
+.research-summary dl div:first-child { padding-left:0; }
+.research-summary dl div:last-child { border-right:0; }
+.research-summary dt { color:var(--muted); font-size:.74rem; }
+.stApp .research-summary dd { margin:0; padding:0; font:800 clamp(1.2rem,2.4vw,1.82rem)/1.2 Manrope,sans-serif; font-variant-numeric:tabular-nums; }
+.split-bar { display:flex; gap:2px; height:7px; border-radius:3px; overflow:hidden; }
+.split-bar span:nth-child(1), .split-labels span:nth-child(1) i { background:var(--train); }
+.split-bar span:nth-child(2), .split-labels span:nth-child(2) i { background:var(--validation); }
+.split-bar span:nth-child(3), .split-labels span:nth-child(3) i { background:var(--test); }
+.split-labels { display:flex; flex-wrap:wrap; gap:6px 17px; margin-top:8px; color:var(--muted); font-size:.73rem; }
+.split-labels span { display:inline-flex; align-items:center; gap:5px; }
+.split-labels i { width:7px; height:7px; border-radius:2px; }
+.split-labels b { color:var(--ink); font-variant-numeric:tabular-nums; }
+@media (max-width:580px) {
+  .stApp .research-summary dl { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .research-summary dl div { padding:8px; }
+  .research-summary dl div:nth-child(3) { border-right:0; }
+  .research-summary dl div:nth-child(n+4) { border-top:1px solid var(--line); }
+  .research-summary dl div:nth-child(4) { padding-left:0; }
+  .st-key-trace-filters [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+  .st-key-trace-filters [data-testid="stColumn"] { flex:1 1 30%; min-width:96px; }
 }
