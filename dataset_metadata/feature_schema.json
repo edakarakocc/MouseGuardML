@@ -1,0 +1,48 @@
+{
+  "columns": [
+    "label",
+    "movement_count",
+    "total_time",
+    "total_distance",
+    "max_speed",
+    "min_speed",
+    "avg_speed",
+    "straightness",
+    "speed_std",
+    "left_click_counts",
+    "right_click_counts"
+  ],
+  "events": [
+    "session_id",
+    "participant_id",
+    "source_phase",
+    "label",
+    "source_event_index",
+    "event_type",
+    "x",
+    "y",
+    "timestamp_ms",
+    "timestamp_raw",
+    "button",
+    "source_value"
+  ],
+  "labels": [
+    "human",
+    "moderate_bot",
+    "advanced_bot"
+  ],
+  "target": "label",
+  "units": [
+    "class",
+    "count",
+    "ms",
+    "coordinate_unit",
+    "coordinate_unit/ms",
+    "coordinate_unit/ms",
+    "coordinate_unit/ms",
+    "ratio",
+    "coordinate_unit/ms",
+    "count",
+    "count"
+  ]
+}
