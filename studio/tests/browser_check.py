@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v020"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v030/regression"))
 PAGES = {
     "overview": ("Fare hareketinden davranışa", "From mouse movement to behaviour"),
     "datasets": ("Veri Setleri", "Datasets"),
@@ -150,7 +150,9 @@ def interactions(page, sent):
         .nth(1)
         .get_by_role("heading", name="Live recording")
     ).to_be_visible()
-    page.locator(".st-key-research-nav").get_by_text("Bot Lab", exact=True).click()
+    page.get_by_role("navigation", name="Studio pages").get_by_role(
+        "link", name="Bot Lab", exact=True
+    ).click()
     lab = page.frame_locator("iframe").first
     lab.get_by_label("Local scenario").select_option("click")
     expect(lab.locator(".board")).to_have_attribute("data-visible-clicks", "1")
@@ -236,7 +238,9 @@ def main():
         page.goto(URL)
         expect(page.locator(".research-top")).to_have_attribute("data-language", "tr")
         page.get_by_role("link", name="İngilizce", exact=True).click()
-        expect(page.get_by_role("heading", name=PAGES["overview"][1])).to_be_visible()
+        expect(
+            page.get_by_role("heading", name="Every movement has a character.")
+        ).to_be_visible()
         expect(page.locator(".research-top")).to_have_attribute("data-language", "en")
         page.get_by_role("link", name="Light theme", exact=True).click()
         expect(page.locator(".research-top")).to_have_attribute("data-mode", "light")

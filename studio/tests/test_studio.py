@@ -161,7 +161,9 @@ class AppSmokeTests(unittest.TestCase):
                     "MOUSEGUARD_RESEARCH_DIR": directory,
                 },
             ):
-                app = AppTest.from_file("studio/app.py", default_timeout=15).run()
+                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app.query_params["page"] = "overview"
+                app.run()
                 self.assertFalse(app.exception)
                 self.assertTrue(
                     any("Olay dosyaları" in node.body for node in app.get("html"))
@@ -171,3 +173,16 @@ class AppSmokeTests(unittest.TestCase):
                 self.assertTrue(
                     any("Olay dosyaları" in node.body for node in app.get("html"))
                 )
+
+    def test_default_route_is_the_bilingual_landing_page(self):
+        for lang, title in (
+            ("tr", "Her hareketin bir karakteri vardır."),
+            ("en", "Every movement has a character."),
+        ):
+            with self.subTest(lang=lang):
+                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app.query_params["lang"] = lang
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.radio)
+                self.assertTrue(any(title in node.body for node in app.get("html")))

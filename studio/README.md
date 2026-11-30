@@ -1,6 +1,6 @@
-# MouseGuard ML · Research Studio v0.2.0
+# MouseGuard ML · Research Studio v0.3.0
 
-Streamlit ile çalışan araştırma arayüzü yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
+MouseGuard ML, projeyi tanıtan bir karşılama sayfası ve ayrı bir araştırma stüdyosu sunar. Studio, yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
 
 ## Başlatma
 
@@ -12,7 +12,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run studio/app.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-[Studio’yu açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. Sunum modunda sağ ve sol ok tuşlarıyla altı ekran arasında geçilir. Tam ekran düğmesi tarayıcı desteği gerektirir.
+[Karşılama sayfasını açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. `?page=overview` Studio'yu, `?page=live` canlı demoyu doğrudan açar. Studio'nun kenar menüsü masaüstünde daraltılabilir, mobilde düğme ve Escape tuşuyla kapanır. Sunum modunda sağ ve sol ok tuşlarıyla altı ekran arasında geçilir. Tam ekran düğmesi tarayıcı desteği gerektirir. Karşılama sayfasındaki Canvas animasyonu temsili bir çizimdir ve tarayıcının azaltılmış hareket tercihini izler.
 
 ## Veriler ve kayıtlar
 
@@ -48,7 +48,8 @@ Giriş dosyası `studio/app.py`, bağımlılıklar `studio/requirements.txt`, Py
 $env:PYTHONPATH='studio'
 .\.venv\Scripts\python.exe -B -m unittest discover -s studio/tests -v
 node --test studio/tests/geometry.test.mjs
+.\.venv\Scripts\python.exe -B studio/tests/portal_check.py
 .\.venv\Scripts\python.exe -B studio/tests/browser_check.py
 ```
 
-Tarayıcı kontrolü Playwright ve Chrome gerektirir. Varsayılan adres 8502 ve ekran görüntüsü dizini `.venv/studio-qa-v020/` değerleridir. `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirilebilir. Ham kayıt olmadan çalışan dokuz sayfayı sınamak için `MOUSEGUARD_QA_NO_RAW=1` kullanın.
+Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` karşılama sayfası ve Studio'nun iki temada tam çözünürlüklü görsellerini `.venv/studio-qa-v030/` altında kaydeder. `browser_check.py` mevcut araştırma ve kayıt akışlarını sınar. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham kayıt olmadan çalışan dokuz Studio sayfasını sınamak için regresyon kontrolünde `MOUSEGUARD_QA_NO_RAW=1` kullanın.
