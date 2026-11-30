@@ -17,6 +17,7 @@ from interface import (
     distribution,
     facts,
     heading,
+    icon,
     navigate,
     note,
     people,
@@ -25,10 +26,12 @@ from interface import (
 )
 from model import METRICS as LEGACY_METRICS
 from model import read_artifact_metadata, read_report
+from portal import landing
 from results import ALGORITHMS, METRICS, read_results
 from traces import read_browser_recording
 
 HERE = Path(__file__).resolve().parent
+HERO_SCRIPT = (HERE / "hero.js").read_text(encoding="utf-8")
 canvas = declare_component("mouseguard_canvas", path=str(HERE / "component"))
 DATA_ERRORS = (OSError, ValueError, KeyError, TypeError, OverflowError)
 SOURCES = ("live", "lab")
@@ -1028,7 +1031,27 @@ def main():
     )
     ui, page = shell()
     base = data.root()
-    if page in ("overview", "datasets", "trajectories", "segmentation"):
+    if page is None:
+        summary = with_fallback(lambda: data.summary(base), ui)
+        stats = []
+        if summary is not None:
+            stats = [
+                (
+                    ui.t("Orijinal oturum", "Original sessions"),
+                    int(summary.loc[summary.variant.eq(data.FULL), "sessions"].sum()),
+                ),
+                (
+                    ui.t("Deneysel örnek", "Experimental samples"),
+                    int(summary.samples.sum()),
+                ),
+                (ui.t("Veri seti", "Datasets"), summary.variant.nunique()),
+                (ui.t("Hareket özelliği", "Movement features"), len(data.FEATURES)),
+            ]
+        st.html(
+            landing(ui, stats, icon) + f"<script>{HERO_SCRIPT}</script>",
+            unsafe_allow_javascript=True,
+        )
+    elif page in ("overview", "datasets", "trajectories", "segmentation"):
         {
             "overview": overview,
             "datasets": datasets,
