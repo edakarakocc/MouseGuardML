@@ -1,4 +1,4 @@
-# MouseGuard ML · Research Studio v0.5.1
+# MouseGuard ML · Research Studio v0.5.2
 
 MouseGuard ML, projeyi tanıtan bir karşılama sayfası ve ayrı bir araştırma stüdyosu sunar. Studio, yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
 
@@ -15,6 +15,8 @@ python -m venv .venv
 [Karşılama sayfasını açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. `?page=overview` Studio'yu, `?page=live` canlı demoyu doğrudan açar. Studio'nun kenar menüsü masaüstünde daraltılabilir, mobilde düğme ve Escape tuşuyla kapanır. Karşılama sayfasındaki Canvas animasyonu temsili bir çizimdir ve tarayıcının azaltılmış hareket tercihini izler.
 
 ## Veriler ve kayıtlar
+
+Proje Hakkında sayfasındaki Metodoloji bağlantısı [Türkçe ve İngilizce akademik özeti](METHODOLOGY.md) GitHub’da açar.
 
 Yayımlanmış 21 CSV ile toplu deney sayıları doğrudan depodan okunur. Yerel olay dosyaları, segment manifestleri ve satır eşleştirme metadata'sı [veri hazırlama rehberine](../dataset_metadata/README.md) göre oluşturulur. Ayrı bir veri çalışma ağacınız varsa `MOUSEGUARD_RESEARCH_DIR` değişkenini onun köküne ayarlayın. Modern oynatıcı her CSV'yi manifestiyle özet, sıra, hareket sayısı ve etiket üzerinden eşleştirir. Windows Git satır sonlarını dönüştürdüyse özellik dosyası yayımlanan LF biçiminde doğrulanır. Hareketler kaynak koordinatlarını ve zamanlarını kullanır. Kaynak saati veya konumu eksik bir tıklama için işaret çizilmez.
 

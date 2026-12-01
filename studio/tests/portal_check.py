@@ -1,4 +1,4 @@
-"""Chrome acceptance and full-resolution visual QA for v0.5.1."""
+"""Chrome acceptance and full-resolution visual QA for v0.5.2."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v051"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v052"))
 HERO = {
     "tr": "Her hareketin bir karakteri vardır.",
     "en": "Every movement has a character.",
@@ -242,14 +242,25 @@ def main():
                         page.locator(".research-people").locator(handle)
                     ).to_be_visible()
                 expect(page.locator(".project-workflow li")).to_have_count(4)
-                method = page.get_by_test_id("stExpander").bounding_box()
-                assert method["y"] + method["height"] <= height, method
+                sources = page.locator(".project-sources")
+                expect(sources.get_by_role("link")).to_have_count(5)
+                method = sources.get_by_role(
+                    "link",
+                    name="Metodoloji" if lang == "tr" else "Methodology",
+                    exact=True,
+                )
+                expect(method).to_have_attribute(
+                    "href",
+                    f"https://github.com/edakarakocc/MouseGuardML/blob/feat/streamlit-studio/studio/METHODOLOGY.md#{lang}",
+                )
+                expect(method).to_have_attribute("target", "_blank")
+                expect(page.get_by_test_id("stExpander")).to_have_count(0)
+                bounds = sources.bounding_box()
+                assert bounds["y"] + bounds["height"] <= height, bounds
                 assert page.locator(".stMain").evaluate(
                     "node => node.scrollHeight <= node.clientHeight + 1"
                 )
                 shot(page, f"about-{theme}-{width}x{height}")
-                page.get_by_test_id("stExpander").locator("summary").click()
-                expect(page.get_by_text("Phase 1", exact=False).first).to_be_visible()
 
         page.set_viewport_size({"width": 820, "height": 1180})
         route(page, "light", "en")

@@ -183,7 +183,6 @@
 }
 .project-sources { display:flex; flex-wrap:wrap; justify-content:center; gap:7px 17px; font-size:.79rem; }
 .stApp .project-sources a { font-weight:770; text-underline-offset:3px; }
-.stApp .st-key-project-method { max-width:610px; margin-inline:auto; }
 @media (max-width:480px) {
   .stApp .project-identity .research-mark { width:60px; height:47px; }
   .stApp .project-tech { column-gap:13px; }

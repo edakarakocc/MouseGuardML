@@ -45,7 +45,7 @@ def sidebar(ui, page, pages, icon, brand):
         f'<aside class="mg-sidebar" id="mg-sidebar" aria-label="{name}">'
         f'<div class="mg-sidebar-brand">{brand}<span>{ui.t("Araştırma Stüdyosu", "Research Studio")}</span></div>'
         f'<nav aria-label="{name}">{"".join(groups)}</nav>'
-        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.5.1</span></p></aside>'
+        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.5.2</span></p></aside>'
     )
 
 

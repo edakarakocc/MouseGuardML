@@ -944,30 +944,16 @@ def about(ui):
         <ul class="project-tech" aria-label="{tech_label}">{"".join(technologies)}</ul>
     """)
     people(ui)
+    methodology_section = "en" if ui.lang == "en" else "tr"
     st.html(f"""
       <nav class="project-sources" aria-label="{ui.t("Kaynaklar", "Sources")}">
         <a href="https://m4d.iti.gr/web-bot-detection-dataset/" target="_blank" rel="noopener noreferrer">{ui.t("Veri kaynağı", "Dataset")}</a>
         <a href="https://doi.org/10.1145/3447815" target="_blank" rel="noopener noreferrer">{ui.t("Makale", "Paper")}</a>
         <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener noreferrer">{ui.t("Lisans", "License")}</a>
         <a href="https://github.com/edakarakocc/MouseGuardML" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/edakarakocc/MouseGuardML/blob/feat/streamlit-studio/studio/METHODOLOGY.md#{methodology_section}" target="_blank" rel="noopener noreferrer">{ui.t("Metodoloji", "Methodology")}</a>
       </nav>
     """)
-    with (
-        st.container(key="project-method"),
-        st.expander(ui.t("Metodoloji ve sınırlamalar", "Methodology and limitations")),
-    ):
-        st.write(
-            ui.t(
-                "Phase 1 ve Phase 2 ortak havuzda kullanılır. Kaynak fazı metadata’da korunur. Phase 1 tıklama zamanları eksik olduğu için tıklama temelli deney yalnızca Phase 2 içerir. Oturumlar segmentasyondan önce grupları bazında ayrılır. Yedi deney Eda’nın özgün hesaplama hücrelerinden çıkan sekiz hareket özelliğini paylaşır.",
-                "Phase 1 and Phase 2 share one pool, with source phase retained in metadata. Before-click samples come from Phase 2 because Phase 1 lacks click timestamps. Sessions are split by group before segmentation. The seven experiments use eight movement features from Eda’s original notebook cells.",
-            )
-        )
-        st.write(
-            ui.t(
-                "Katılımcı düzeyinde bağımsızlık doğrulanamadı. Sınıf dağılımları ve oturum başına düşen pencere sayısı değişken. Yörüngeler özgün koordinat ve zaman ölçeklerini kullanır. Kaynak veri Iliou ve arkadaşlarının Web Bot Detection Dataset koleksiyonudur (2021, CC BY-NC-SA 2.0).",
-                "Participant-level independence could not be verified. Class distributions and windows per session vary. Trajectories use original coordinate and time scales. The source is the Web Bot Detection Dataset by Iliou et al. (2021, CC BY-NC-SA 2.0).",
-            )
-        )
 
 
 def render_page(ui, page):
