@@ -1,4 +1,4 @@
-"""Chrome acceptance and full-resolution visual QA for v0.5.0."""
+"""Chrome acceptance and full-resolution visual QA for v0.5.1."""
 
 import json
 import os
@@ -7,11 +7,12 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v050"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v051"))
 HERO = {
     "tr": "Her hareketin bir karakteri vardır.",
     "en": "Every movement has a character.",
 }
+DEVELOPERS = ("ilhanbuilds", "edakarakocc")
 
 
 def ready(page, section):
@@ -119,6 +120,10 @@ def handset(browser):
     route(page, "dark", "tr")
     shot(page, "landing-dark-390x844")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    route(page, "dark", "tr", "about")
+    check_developer_links(page.locator(".research-people"))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    shot(page, "about-dark-390x844", full=True)
     route(page, "dark", "tr", "datasets")
     visible_class_labels(page, "İnsan")
     table = page.frame_locator("iframe").first
@@ -157,6 +162,16 @@ def visible_class_labels(page, first_label):
     )
 
 
+def check_developer_links(section):
+    for handle in DEVELOPERS:
+        expect(
+            section.locator(f'a[href="https://github.com/{handle}"]')
+        ).to_be_visible()
+        expect(
+            section.locator(f'a[href="https://{handle}.github.io/"]')
+        ).to_be_visible()
+
+
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
@@ -171,6 +186,7 @@ def main():
                 page.set_viewport_size({"width": width, "height": height})
                 route(page, theme, lang)
                 expect(page.get_by_role("heading", name=HERO[lang])).to_be_visible()
+                check_developer_links(page.locator(".mg-signatures"))
                 shot(page, f"landing-{theme}-{width}x{height}")
                 if width == 1920:
                     shot(page, f"landing-{theme}-1920-full", full=True)
@@ -220,6 +236,7 @@ def main():
                 assert footer["y"] + footer["height"] <= height, footer
                 shot(page, f"datasets-{theme}-{width}x{height}")
                 route(page, theme, lang, "about")
+                check_developer_links(page.locator(".research-people"))
                 for handle in (".eda", ".ilhan"):
                     expect(
                         page.locator(".research-people").locator(handle)
@@ -227,7 +244,12 @@ def main():
                 expect(page.locator(".project-workflow li")).to_have_count(4)
                 method = page.get_by_test_id("stExpander").bounding_box()
                 assert method["y"] + method["height"] <= height, method
+                assert page.locator(".stMain").evaluate(
+                    "node => node.scrollHeight <= node.clientHeight + 1"
+                )
                 shot(page, f"about-{theme}-{width}x{height}")
+                page.get_by_test_id("stExpander").locator("summary").click()
+                expect(page.get_by_text("Phase 1", exact=False).first).to_be_visible()
 
         page.set_viewport_size({"width": 820, "height": 1180})
         route(page, "light", "en")

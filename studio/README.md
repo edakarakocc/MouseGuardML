@@ -1,4 +1,4 @@
-# MouseGuard ML · Research Studio v0.5.0
+# MouseGuard ML · Research Studio v0.5.1
 
 MouseGuard ML, projeyi tanıtan bir karşılama sayfası ve ayrı bir araştırma stüdyosu sunar. Studio, yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
 
@@ -58,6 +58,7 @@ $env:PYTHONPATH='studio'
 node --test studio/tests/geometry.test.mjs
 .\.venv\Scripts\python.exe -B studio/tests/portal_check.py
 .\.venv\Scripts\python.exe -B studio/tests/browser_check.py
+.\.venv\Scripts\python.exe -B studio/tests/trajectory_matrix.py
 ```
 
-Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` masaüstü ekran görüntülerini ve mobil satır detayını `.venv/studio-qa-v050/` altında kaydeder. `browser_check.py` dokuz ekranı dört çözünürlükte açar, araştırma ve kayıt akışlarını sınar ve tam sayfa görüntülerini `regression/` altında saklar. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham kayıt olmadan çalışan dokuz Studio sayfasını sınamak için regresyon kontrolünde `MOUSEGUARD_QA_NO_RAW=1` kullanın.
+Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` masaüstü ekran görüntülerini ve mobil satır detayını `.venv/studio-qa-v051/` altında kaydeder. `browser_check.py` dokuz ekranı dört çözünürlükte açar, araştırma ve kayıt akışlarını sınar ve tam sayfa görüntülerini `regression/` altında saklar. `trajectory_matrix.py` yerel olay arşiviyle 21 deney ve ayrım kombinasyonunda kayıt seçimi, oynatma, veri tablosundan yörünge bağlantısı ve segmentasyon kontrollerini çalıştırır. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham kayıt olmadan çalışan dokuz Studio sayfasını sınamak için regresyon kontrolünde `MOUSEGUARD_QA_NO_RAW=1` kullanın.

@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v050/regression"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v051/regression"))
 PAGES = {
     "overview": ("Genel Bakış", "Overview"),
     "datasets": ("Veri Setleri", "Datasets"),
@@ -41,6 +41,13 @@ def route(page, key, lang="tr", theme="dark"):
             page.frame_locator("iframe").first.locator(".board").first
         ).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("stException")).to_have_count(0)
+    expect(
+        page.get_by_test_id("stAlert").filter(
+            has_text="This page could not load."
+            if lang == "en"
+            else "Bu ekran yüklenemedi."
+        )
+    ).to_have_count(0)
 
 
 def screenshot(page, name):
