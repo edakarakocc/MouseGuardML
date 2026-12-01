@@ -1,14 +1,15 @@
 """MouseGuard ML Research Studio."""
 
+import logging
 from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from streamlit.components.v1 import declare_component
 
 import research as data
+from components import canvas
 from design import (
     EXPERIMENTS,
     class_filter,
@@ -40,7 +41,7 @@ from traces import read_browser_recording
 
 HERE = Path(__file__).resolve().parent
 HERO_SCRIPT = (HERE / "hero.js").read_text(encoding="utf-8")
-canvas = declare_component("mouseguard_canvas", path=str(HERE / "component"))
+LOGGER = logging.getLogger("mouseguard.studio")
 DATA_ERRORS = (OSError, ValueError, KeyError, TypeError, OverflowError)
 SOURCES = ("live", "lab")
 
@@ -82,6 +83,7 @@ def with_fallback(action, ui, *, warn=False):
     try:
         return action()
     except DATA_ERRORS:
+        LOGGER.debug("Research data could not be read or verified", exc_info=True)
         if warn:
             st.warning(
                 ui.t(
@@ -915,8 +917,8 @@ def about(ui):
         ),
     )
     workflow = "".join(
-        f"<li>{icon(key)}<div><strong>{name}</strong>"
-        f"<small>{ui.t('Hazır', 'Ready') if complete else ui.t('Sonuç bekleniyor', 'Results pending')}</small></div></li>"
+        f'<li><span class="workflow-icon">{icon(key)}</span><strong>{name}</strong>'
+        f"<small>{ui.t('Hazır', 'Ready') if complete else ui.t('Bekliyor', 'Pending')}</small></li>"
         for key, name, complete in steps
     )
     technologies = []
@@ -936,7 +938,7 @@ def about(ui):
     st.html(f"""
         <section class="project-identity">
           <span class="research-mark" aria-hidden="true"></span>
-          <div><h1>MouseGuard ML</h1><p>{subtitle}</p><small>{campus}</small></div>
+          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus}</small>
         </section>
         <ol class="project-workflow" aria-label="{workflow_label}">{workflow}</ol>
         <ul class="project-tech" aria-label="{tech_label}">{"".join(technologies)}</ul>
@@ -950,7 +952,10 @@ def about(ui):
         <a href="https://github.com/edakarakocc/MouseGuardML" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     """)
-    with st.expander(ui.t("Metodoloji ve sınırlamalar", "Methodology and limitations")):
+    with (
+        st.container(key="project-method"),
+        st.expander(ui.t("Metodoloji ve sınırlamalar", "Methodology and limitations")),
+    ):
         st.write(
             ui.t(
                 "Phase 1 ve Phase 2 ortak havuzda kullanılır. Kaynak fazı metadata’da korunur. Phase 1 tıklama zamanları eksik olduğu için tıklama temelli deney yalnızca Phase 2 içerir. Oturumlar segmentasyondan önce grupları bazında ayrılır. Yedi deney Eda’nın özgün hesaplama hücrelerinden çıkan sekiz hareket özelliğini paylaşır.",
@@ -965,13 +970,7 @@ def about(ui):
         )
 
 
-def main():
-    st.set_page_config(
-        page_title="MouseGuard ML · Research Studio",
-        layout="wide",
-        initial_sidebar_state="collapsed",
-    )
-    ui, page = shell()
+def render_page(ui, page):
     base = data.root()
     if page is None:
         summary = with_fallback(lambda: data.summary(base), ui)
@@ -1004,6 +1003,26 @@ def main():
         capture(ui, page)
     else:
         {"models": model_page, "optimization": optimization, "about": about}[page](ui)
+
+
+def main():
+    st.set_option("client.showErrorDetails", "none")
+    st.set_page_config(
+        page_title="MouseGuard ML · Research Studio",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+    ui, page = shell()
+    try:
+        render_page(ui, page)
+    except Exception:
+        LOGGER.exception("Unexpected error rendering Studio page %s", page or "landing")
+        st.error(
+            ui.t(
+                "Bu ekran yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+                "This page could not load. Refresh and try again.",
+            )
+        )
 
 
 if __name__ == "__main__":

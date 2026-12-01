@@ -31,6 +31,7 @@ window.addEventListener("message", event => {
       compact: args.compact, startFull: true,
       onSelect: (label, index) => value({identity, label, index, action: "trace"}),
     });
+    app.dataset.viewIdentity = identity;
   } else if (themeChanged) view?.refresh();
 });
 

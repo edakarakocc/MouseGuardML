@@ -153,14 +153,16 @@ html[data-mg-sidebar="collapsed"] .mg-sidebar { display:none; }
 .mg-credits { display:flex; justify-content:space-between; gap:22px; align-items:center; border-top:1px solid var(--line); padding:20px 0 29px; }
 .stApp .mg-credits p { margin:0; color:var(--muted); font-size:.75rem; }
 .mg-signatures { display:flex; gap:22px; }
-.stApp .mg-signatures > a { color:var(--ink); text-decoration:none; display:flex; align-items:flex-start; gap:4px; flex-direction:column; min-width:126px; }
-.stApp .mg-signatures > a:hover { text-decoration:underline; text-underline-offset:4px; }
+.mg-signature { display:grid; justify-items:start; gap:4px; }
+.stApp .developer-links { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.75rem; }
+.stApp .developer-links a { color:var(--muted); text-decoration:none; white-space:nowrap; }
+.stApp .developer-links a:hover { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
 .mg-signatures .ilhan,.mg-signatures .eda { font:800 1.38rem/1 Manrope,sans-serif; letter-spacing:-.035em; }
 .mg-signatures .ilhan b { color:var(--portfolio); }
 .mg-signatures .ilhan b:first-child { font-size:1.16em; margin-right:.12em; }
 .mg-signatures .eda b { color:var(--wordmark-burgundy); }
 .mg-signatures .eda b:first-child { font-size:1.16em; margin-right:.12em; }
-.mg-signatures > a > span:last-child { color:var(--muted); font-size:.72rem; }
+.mg-signature-name { color:var(--muted); font-size:.72rem; }
 @media (max-width:920px) {
   .stApp { --bar-height:61px; }
   .stApp:has(.research-top[data-section="studio"]) .stMain { margin-left:0; width:100%; }

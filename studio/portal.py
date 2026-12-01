@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 
 PEOPLE = (
     ("İlhan Kılıç", "ilhanbuilds", "https://ilhanbuilds.github.io/"),
-    ("Eda Karakoç", "edakarakocc", None),
+    ("Eda Karakoç", "edakarakocc", "https://edakarakocc.github.io/"),
 )
 GROUPS = (
     (
@@ -45,7 +45,7 @@ def sidebar(ui, page, pages, icon, brand):
         f'<aside class="mg-sidebar" id="mg-sidebar" aria-label="{name}">'
         f'<div class="mg-sidebar-brand">{brand}<span>{ui.t("Araştırma Stüdyosu", "Research Studio")}</span></div>'
         f'<nav aria-label="{name}">{"".join(groups)}</nav>'
-        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.5.0</span></p></aside>'
+        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.5.1</span></p></aside>'
     )
 
 
@@ -53,6 +53,13 @@ def wordmark(handle):
     if handle == "ilhanbuilds":
         return '<span class="ilhan"><b>/</b>ilhan<b>builds</b></span>'
     return '<span class="eda"><b>/</b>eda<b>karakocc</b></span>'
+
+
+def person_links(ui, handle, portfolio):
+    return (
+        f'<a href="https://github.com/{handle}" target="_blank" rel="noopener noreferrer">GitHub</a>'
+        f'<a href="{portfolio}" target="_blank" rel="noopener noreferrer">{ui.t("Portfolyo", "Portfolio")}</a>'
+    )
 
 
 def landing(ui, stats, icon):
@@ -102,9 +109,8 @@ def landing(ui, stats, icon):
         f"<div><dt>{label}</dt><dd>{ui.n(value)}</dd></div>" for label, value in stats
     )
     signatures = "".join(
-        f'<a href="{portfolio or f"https://github.com/{handle}"}" target="_blank" rel="noopener noreferrer" '
-        f'aria-label="{name} · {ui.t("Portfolyo", "Portfolio") if portfolio else "GitHub"}">'
-        f"{wordmark(handle)}<span>{name}</span></a>"
+        f'<div class="mg-signature">{wordmark(handle)}<span class="mg-signature-name">{name}</span>'
+        f'<div class="developer-links" aria-label="{name}">{person_links(ui, handle, portfolio)}</div></div>'
         for name, handle, portfolio in PEOPLE
     )
     return f"""

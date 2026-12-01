@@ -10,7 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from portal import PEOPLE, address, sidebar, wordmark
+from portal import PEOPLE, address, person_links, sidebar, wordmark
 from research import CLASSES, FEATURES
 
 HERE = Path(__file__).resolve().parent
@@ -203,15 +203,14 @@ def facts(items):
 
 
 def people(ui):
-    cards = []
-    for name, handle, portfolio in PEOPLE:
-        links = f'<a href="https://github.com/{handle}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>'
-        if portfolio:
-            links += f'<a href="{portfolio}" target="_blank" rel="noopener noreferrer">{ui.t("Portfolyo", "Portfolio")} ↗</a>'
-        cards.append(
-            f"<article>{wordmark(handle)}<strong>{name}</strong><div>{links}</div></article>"
-        )
-    st.html('<div class="research-people">' + "".join(cards) + "</div>")
+    profiles = "".join(
+        f"<div>{wordmark(handle)}<strong>{name}</strong>"
+        f'<div class="developer-links" aria-label="{name}">{person_links(ui, handle, portfolio)}</div></div>'
+        for name, handle, portfolio in PEOPLE
+    )
+    st.html(
+        f'<section class="research-people" aria-label="{ui.t("Geliştiriciler", "Developers")}">{profiles}</section>'
+    )
 
 
 def plot(fig, ui, *, height=310, **options):
