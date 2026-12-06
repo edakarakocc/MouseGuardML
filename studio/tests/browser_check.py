@@ -109,9 +109,17 @@ def main():
             expect(page.locator("iframe")).to_have_count(0)
             expect(page.get_by_role("button", name="Rastgele örnek")).to_be_disabled()
             route(page, "demo")
-            expect(page.get_by_role("button", name="Arşiv kaydını dene")).to_have_count(
-                0
-            )
+            frame = page.frame_locator("iframe").first
+            for label in ("Orta bot", "Gelişmiş bot"):
+                frame.get_by_role("radio", name=label, exact=True).check()
+                expect(
+                    frame.get_by_role("button", name="Testi başlat")
+                ).to_be_disabled()
+                expect(frame.get_by_role("status")).to_contain_text(
+                    "Test arşivi bu ortamda kullanılamıyor"
+                )
+            frame.get_by_role("radio", name="İnsan", exact=True).check()
+            expect(frame.get_by_role("button", name="Testi başlat")).to_be_enabled()
             print("Archive-free trajectory fallback and live demo entry passed")
         else:
             print(interactions(page, sent))

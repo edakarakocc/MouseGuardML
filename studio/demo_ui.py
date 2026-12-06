@@ -7,6 +7,7 @@ import streamlit as st
 
 import research as data
 from components import canvas
+from demo_archive import BOT_LABELS, archive_rows, select_index, verify_case
 from inference import (
     WINDOW_MS,
     InsufficientMovement,
@@ -21,75 +22,69 @@ SLOT = "product-demo"
 RESULT = "product-demo-result"
 
 
-def classify(points, source, expected=None):
+ARCHIVE = "product-demo-archive"
+PREVIOUS = "product-demo-previous"
+DATA_ERRORS = (KeyError, OSError, TypeError, ValueError, OverflowError)
+
+
+def classify(state, values, expected=None):
     try:
-        features = capture_features(points).iloc[0].to_dict()
-        label, probabilities = predict(features)
-    except InsufficientMovement:
-        st.session_state[RESULT] = ("insufficient",)
+        label, probabilities = predict(values)
     except ModelUnavailable as error:
         LOGGER.warning("Demo inference is unavailable: %s", error)
-        st.session_state[RESULT] = ("unavailable",)
-    except (KeyError, OSError, TypeError, ValueError, OverflowError):
-        LOGGER.warning("Invalid demo feature window", exc_info=True)
-        st.session_state[RESULT] = ("invalid",)
+        state[RESULT] = ("unavailable",)
+    except DATA_ERRORS:
+        LOGGER.warning("Demo model input could not be evaluated", exc_info=True)
+        state[RESULT] = ("invalid",)
     else:
-        st.session_state[RESULT] = (
-            "result",
-            label,
-            probabilities,
-            features,
-            source,
-            expected,
-        )
+        state[RESULT] = ("result", label, probabilities, values, expected)
 
 
-def changed():
-    payload = st.session_state.get(SLOT)
-    st.session_state.pop(RESULT, None)
-    if not isinstance(payload, dict) or payload.get("action") != "predict":
+def handle_event(state, base, rows):
+    payload = state.get(SLOT)
+    if not isinstance(payload, dict):
         return
-    mode = payload.get("mode")
-    if mode == "human":
-        classify(payload.get("points"), "live")
-    elif mode in ("moderate_bot", "advanced_bot"):
-        classify(payload.get("points"), "synthetic", mode)
-
-
-def archive_option(ui, base):
-    if not (base / "datasets/events").is_dir():
+    action = payload.get("action")
+    if action == "finish_archive":
+        saved = state.get(ARCHIVE)
+        if saved and saved[0] == payload.get("request") and saved[3] is not None:
+            _, label, _, values = state.pop(ARCHIVE)
+            classify(state, values, label)
         return
-    variant = data.MODEL_VARIANT
-    try:
-        rows = data.linked(base, variant, "test")
-    except (OSError, KeyError, TypeError, ValueError):
-        LOGGER.warning("Archive demo manifest could not be verified", exc_info=True)
+    if action not in ("clear", "start_archive", "predict"):
         return
-    if rows is None or rows.empty:
-        return
-    examples = rows.groupby("label", sort=False).head(3).index
-    names = {
-        index: f"{ui.label(rows.at[index, 'label'])} · {ui.t('Satır', 'Row')} {index + 1}"
-        for index in examples
-    }
-    with st.container(key="archive-demo", horizontal=True, vertical_alignment="bottom"):
-        index = st.selectbox(
-            ui.t(
-                "Etiketli arşiv kaydı · 15 sn / Test",
-                "Labelled archive record · 15 s / Test",
-            ),
-            list(examples),
-            format_func=names.__getitem__,
-        )
-        if st.button(ui.t("Arşiv kaydını dene", "Test archive record")):
-            row = rows.loc[index]
-            try:
-                trace = data.trace_for(base, row, ui.label(row.label), variant=variant)
-            except (OSError, KeyError, TypeError, ValueError):
-                LOGGER.warning("Archive demo record could not be read", exc_info=True)
-                st.session_state[RESULT] = ("invalid",)
-            else:
-                classify(trace.points, "archive", row.label)
+    state.pop(RESULT, None)
+    state.pop(ARCHIVE, None)
+    if action == "start_archive":
+        request, label = payload.get("request"), payload.get("mode")
+        if (
+            not isinstance(request, str)
+            or len(request) != 32
+            or label not in BOT_LABELS
+        ):
+            return
+        try:
+            if rows is None:
+                raise ValueError("Archive link unavailable")
+            previous = state.get(PREVIOUS, {})
+            index = select_index(rows, label, previous.get(label))
+            points, values = verify_case(base, rows.loc[index])
+        except DATA_ERRORS:
+            LOGGER.warning("Archive demo window could not be verified", exc_info=True)
+            state[ARCHIVE] = (request, label, None, None)
+        else:
+            state[PREVIOUS] = {**previous, label: index}
+            state[ARCHIVE] = (request, label, points, values)
+    elif action == "predict" and payload.get("mode") == "human":
+        try:
+            values = capture_features(payload.get("points")).iloc[0].to_dict()
+        except InsufficientMovement:
+            state[RESULT] = ("insufficient",)
+        except DATA_ERRORS:
+            LOGGER.warning("Invalid live feature window", exc_info=True)
+            state[RESULT] = ("invalid",)
+        else:
+            classify(state, values)
 
 
 def result_panel(ui):
@@ -97,7 +92,7 @@ def result_panel(ui):
     title = ui.t("Model tahmini", "Model prediction")
     body = f'<p class="demo-empty">{ui.t("Test tamamlandığında sonuç burada görünür.", "The result appears here when the test ends.")}</p>'
     if result and result[0] == "result":
-        _, label, probabilities, values, source, expected = result
+        _, label, probabilities, values, expected = result
         levels = []
         for name in data.CLASSES:
             value = probabilities[name]
@@ -113,16 +108,16 @@ def result_panel(ui):
                 f'<div data-label="{name}"><dt>{label_text}</dt><dd>{percentage}</dd>'
                 f'<meter aria-label="{label_text}" min="0" max="1" value="{value}"></meter></div>'
             )
-        comparison = ""
-        if source == "archive":
+        if expected is not None:
             outcome = (
                 ui.t("Eşleşti", "Match")
                 if expected == label
                 else ui.t("Eşleşmedi", "Mismatch")
             )
-            comparison = f"{ui.t('Gerçek arşiv etiketi', 'Actual archive label')} · {ui.label(expected)} · {outcome}"
-        elif source == "synthetic":
-            comparison = f"{ui.t('Sentetik senaryo', 'Synthetic scenario')} · {ui.label(expected)}"
+            comparison = (
+                f"{ui.t('Etiketli test kaydı', 'Labelled test record')} · "
+                f"{ui.t('Gerçek sınıf', 'Actual class')} {ui.label(expected)} · {outcome}"
+            )
         else:
             comparison = ui.t("Canlı fare kaydı", "Live mouse recording")
         title += f' <span data-label="{label}">{escape(ui.label(label))}</span>'
@@ -165,19 +160,30 @@ def live_demo(ui, base):
         ),
         compact=True,
     )
+    try:
+        rows = archive_rows(base)
+    except DATA_ERRORS:
+        LOGGER.warning("Archive demo manifest could not be verified", exc_info=True)
+        rows = None
+    available = [
+        label for label in BOT_LABELS if rows is not None and rows.label.eq(label).any()
+    ]
+    pending = st.session_state.get(ARCHIVE)
+    playback = {"request": pending[0], "points": pending[2]} if pending else None
     workbench, result = st.columns((1.6, 1), gap="medium")
     with workbench:
         canvas(
             view="demo",
             key=SLOT,
-            on_change=changed,
+            on_change=lambda: handle_event(st.session_state, base, rows),
             identity=f"demo/{ui.lang}",
             dark=ui.dark,
             lang=ui.lang,
             windowMs=WINDOW_MS,
+            archiveModes=available,
+            playback=playback,
             fonts=font_css(),
         )
-        archive_option(ui, base)
     with result:
         result_panel(ui)
     st.caption(

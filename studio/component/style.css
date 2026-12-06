@@ -78,7 +78,10 @@ output { color: var(--muted); font-variant-numeric: tabular-nums; }
 .plots figcaption { color: var(--muted); font-size: 12px; min-height: 19px; }
 .plots canvas { display: block; height: 102px; width: 100%; }
 .demo-controls { display:flex; align-items:center; gap:12px; padding:10px; }
-.demo-controls progress { flex:1; min-width:0; accent-color:var(--focus); }
+.demo-controls progress { appearance:none; flex:1; min-width:0; height:8px; border:0; border-radius:4px; background:var(--grid); accent-color:var(--focus); }
+.demo-controls progress::-webkit-progress-bar { background:var(--grid); border-radius:4px; }
+.demo-controls progress::-webkit-progress-value { background:var(--focus); border-radius:4px; }
+.demo-controls progress::-moz-progress-bar { background:var(--focus); border-radius:4px; }
 .demo-count { min-width:3ch; font-weight:750; font-variant-numeric:tabular-nums; }
 .demo-field { position:relative; }
 .demo-field .board { height:clamp(210px,29vw,315px); }
@@ -144,8 +147,12 @@ output { color: var(--muted); font-variant-numeric: tabular-nums; }
 .demo-modes legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .demo-modes label { display:flex; justify-content:center; align-items:center; gap:6px; min-height:36px; padding:4px; text-align:center; color:var(--muted); border:1px solid var(--line); border-radius:5px; cursor:pointer; font-size:12px; font-weight:660; }
 .demo-modes label:has(input:checked) { color:var(--ink); border-color:var(--class-color); background:var(--field); }
-.demo-modes input { accent-color:var(--class-color); margin:0; }
-.product-demo .note { min-height:35px; }
+.demo-modes input { appearance:none; flex:0 0 13px; width:13px; height:13px; margin:0; border:1px solid var(--muted); border-radius:50%; }
+.demo-modes input:checked { background:var(--class-color); border-color:var(--class-color); box-shadow:inset 0 0 0 3px var(--field); }
+.demo-modes:disabled label { cursor:default; }
+.demo-meta { min-height:35px; display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 14px; padding:8px 12px; }
+.demo-meta p { margin:0; padding:0; font-size:12px; }
+.demo-input-source { color:var(--ink); font-weight:750; }
 @media (max-width:370px) {
   .demo-controls { gap:6px; }
   .demo-controls button { padding-inline:8px; font-size:12px; }

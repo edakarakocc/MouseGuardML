@@ -1,24 +1,21 @@
-import {element, button, grid, line, size} from "./player.mjs";
-import {color, localFixture, rate} from "./geometry.mjs";
+import {element, button, dot, grid, line, size} from "./player.mjs";
+import {color, lastAt, prepare, rate} from "./geometry.mjs";
 
 const TARGETS = [[25, 30], [76, 24], [59, 74], [22, 69], [82, 57], [46, 39]];
 
-function fixturePoints(kind, duration, width, height) {
-  const {points} = localFixture(kind === "moderate_bot" ? "line" : "route");
-  const step = 30;
-  const playbackLength = points.at(-1)[2];
-  const segmentEnd = ([, , time]) => time * (duration - step) / playbackLength;
-  const trace = [];
-  let index = 1;
-  for (let time = 0; time < duration; time += step) {
-    while (index < points.length - 1 && segmentEnd(points[index]) < time) index++;
-    const a = points[index - 1], b = points[index];
-    const blend = (time - segmentEnd(a)) / (segmentEnd(b) - segmentEnd(a));
-    const x = a[0] + (b[0] - a[0]) * blend;
-    const y = a[1] + (b[1] - a[1]) * blend;
-    trace.push([Math.round(x * width / 560), Math.round(y * height / 280), time]);
-  }
-  return trace;
+function requestId() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), value =>
+    value.toString(16).padStart(8, "0")).join("");
+}
+
+function archiveProjection(bounds, width, height) {
+  const [left, top, right, bottom] = bounds;
+  const scale = Math.min((width - 40) / Math.max(1, right - left),
+                         (height - 40) / Math.max(1, bottom - top));
+  return ([x, y]) => [
+    width / 2 + (x - (left + right) / 2) * scale,
+    height / 2 + (y - (top + bottom) / 2) * scale,
+  ];
 }
 
 export function mountDemo(parent, args, publish) {
@@ -47,9 +44,12 @@ export function mountDemo(parent, args, publish) {
   const board = element("canvas", null, "board");
   board.setAttribute("role", "img");
   board.setAttribute("aria-label", message("Fare yörüngesi", "Mouse trajectory"));
+  const footer = element("div", null, "demo-meta");
+  const source = element("p", null, "demo-input-source");
   const status = element("p", null, "note");
   status.setAttribute("role", "status");
-  const count = element("output", "15 s", "demo-count");
+  footer.append(source, status);
+  const count = element("output", null, "demo-count");
   count.setAttribute("aria-hidden", "true");
   const progress = element("progress");
   progress.max = args.windowMs;
@@ -57,22 +57,48 @@ export function mountDemo(parent, args, publish) {
   progress.setAttribute("aria-label", message("Test ilerlemesi", "Test progress"));
   const start = button(message("Testi başlat", "Start test"), begin, "primary");
   const stop = button(message("Durdur", "Stop test"), () => {
-    cancelAnimationFrame(frame);
     end(message("Test durduruldu.", "Test stopped."));
   });
-  stop.disabled = true;
   const target = button("", advance, "demo-target");
   target.hidden = true;
   controls.append(start, stop, progress, count);
   field.append(board, target);
-  root.append(modePicker, controls, field, status);
+  root.append(modePicker, controls, field, footer);
   parent.append(root);
+
   const ctx = board.getContext("2d");
   const events = new AbortController();
   const options = {signal: events.signal};
-  let points = [], fixture = [], painted = 0, origin = 0, frame = 0, targetIndex = 0;
-  let mode = "human";
-  let active = false, fullRedraw = true, dimensions;
+  let points = [], archive = null, painted = 0, origin = 0, frame = 0, targetIndex = 0;
+  let mode = "human", phase = "idle", pending = null, dimensions;
+  let available = args.archiveModes;
+  let fullRedraw = true;
+
+  const isHuman = () => mode === "human";
+  const canStart = () => isHuman() || available.includes(mode);
+  const unavailable = () => message("Doğrulanmış Test arşivi bu ortamda kullanılamıyor.",
+                                    "The verified Test archive is unavailable here.");
+
+  function updateControls() {
+    start.disabled = phase !== "idle" || !canStart();
+    stop.disabled = phase === "idle";
+    modePicker.disabled = phase !== "idle";
+  }
+
+  function setProgress(milliseconds) {
+    progress.value = milliseconds;
+    count.textContent = Math.ceil((args.windowMs - milliseconds) / 1000) + message(" sn", " s");
+  }
+
+  function instruction() {
+    source.textContent = isHuman() ? message("Canlı fare kaydı", "Live mouse recording")
+                                   : message("Etiketli test kaydı", "Labelled test record");
+    status.textContent = isHuman()
+      ? message("Hedefleri fareyle seç.", "Select the targets with your mouse.")
+      : canStart()
+        ? message("15 saniyelik Test ayrımından rastgele kayıt.", "Random record from the 15-second Test split.")
+        : unavailable();
+  }
 
   function advance() {
     const [x, y] = TARGETS[targetIndex++ % TARGETS.length];
@@ -82,74 +108,99 @@ export function mountDemo(parent, args, publish) {
     target.setAttribute("aria-label", message("Hedef", "Target") + " " + targetIndex);
   }
 
-  function begin() {
-    if (active) return;
-    publish({action: "clear"});
+  function resetCanvas() {
     points = [];
+    archive = null;
     targetIndex = 0;
-    dimensions = [field.clientWidth, field.clientHeight];
-    fixture = mode === "human" ? [] : fixturePoints(mode, args.windowMs, ...dimensions);
-    origin = performance.now();
-    active = true;
+    setProgress(0);
     fullRedraw = true;
-    progress.value = 0;
-    start.disabled = true;
-    stop.disabled = false;
-    modePicker.disabled = true;
-    target.hidden = mode !== "human";
-    if (!target.hidden) advance();
-    instruction();
+  }
+
+  function begin() {
+    if (phase !== "idle" || !canStart()) return;
+    resetCanvas();
+    if (isHuman()) {
+      publish({action: "clear"});
+      target.hidden = false;
+      advance();
+      play();
+    } else {
+      phase = "loading";
+      pending = requestId();
+      updateControls();
+      status.textContent = message("Test kaydı yükleniyor…", "Loading test record…");
+      draw(performance.now());
+      publish({action: "start_archive", request: pending, mode});
+    }
+  }
+
+  function play() {
+    dimensions = [field.clientWidth, field.clientHeight];
+    origin = performance.now();
+    phase = "playing";
+    updateControls();
+    if (archive) {
+      status.textContent = message("Özgün zamanlamayla oynatılıyor.", "Playing with original timing.");
+    } else {
+      instruction();
+    }
     draw(origin);
   }
 
   function end(reason) {
-    active = false;
-    start.disabled = false;
-    stop.disabled = true;
-    modePicker.disabled = false;
+    cancelAnimationFrame(frame);
+    phase = "idle";
+    updateControls();
     start.textContent = message("Yeniden başlat", "Restart test");
     target.hidden = true;
-    status.textContent = reason || message("Kayıt tamamlandı.", "Recording complete.");
-    if (!reason) publish({action: "predict", mode, points});
+    status.textContent = reason || (archive
+      ? message("Oynatma tamamlandı.", "Playback complete.")
+      : message("Kayıt tamamlandı.", "Recording complete."));
+    if (reason) publish({action: "clear"});
+    else if (archive) publish({action: "finish_archive", request: pending});
+    else publish({action: "predict", mode, points});
+    pending = null;
   }
 
   function draw(now) {
     frame = 0;
-    if (size(board) || fullRedraw) {
+    if (phase === "playing") {
+      if (isHuman() && (field.clientWidth !== dimensions[0] || field.clientHeight !== dimensions[1])) {
+        end(message("Kayıt alanı değişti. Testi yeniden başlat.", "The capture area changed. Restart the test."));
+        return;
+      }
+      setProgress(Math.min(args.windowMs, now - origin));
+    }
+    const resized = size(board);
+    const visible = archive ? lastAt(points, progress.value) + 1 : points.length;
+    if (resized || fullRedraw) {
       grid(ctx, board.width, board.height);
       painted = 0;
       fullRedraw = false;
     }
-    const scaleX = board.width / (dimensions?.[0] || 1);
-    const scaleY = board.height / (dimensions?.[1] || 1);
-    if (active) {
-      while (points.length < fixture.length && fixture[points.length][2] <= now - origin) {
-        points.push(fixture[points.length]);
-      }
+    const project = archive ? archiveProjection(archive.bounds, board.width, board.height)
+      : ([x, y]) => [x * board.width / (dimensions?.[0] || 1),
+                     y * board.height / (dimensions?.[1] || 1)];
+    for (let i = Math.max(1, painted); i < visible; i++) {
+      const speed = archive ? archive.rates[i] : rate(points[i - 1], points[i]);
+      line(ctx, project(points[i - 1]), project(points[i]), color(speed, archive?.peaks ?? 1.7));
     }
-    for (let i = Math.max(1, painted); i < points.length; i++) {
-      const [a, b] = [points[i - 1], points[i]].map(([x, y]) => [x * scaleX, y * scaleY]);
-      line(ctx, a, b, color(rate(points[i - 1], points[i]), 1.7));
+    if (archive && visible > 0 && painted === 0) {
+      const [x, y] = project(points[0]);
+      dot(ctx, x, y, 4, color(null, archive.peaks), "#fff");
     }
-    painted = points.length;
-    if (!active) return;
-    if (field.clientWidth !== dimensions[0] || field.clientHeight !== dimensions[1]) {
-      end(message("Kayıt alanı değişti. Testi yeniden başlat.", "The capture area changed. Restart the test."));
-      return;
-    }
-    progress.value = Math.min(args.windowMs, now - origin);
-    count.textContent = Math.ceil((args.windowMs - progress.value) / 1000) + " s";
+    painted = visible;
+    if (phase !== "playing") return;
     if (progress.value === args.windowMs) end();
     else frame = requestAnimationFrame(draw);
   }
 
   field.addEventListener("pointermove", event => {
-    if (!active || mode !== "human" || event.pointerType !== "mouse") return;
+    if (phase !== "playing" || !isHuman() || event.pointerType !== "mouse") return;
     const time = Math.floor(event.timeStamp - origin);
     if (time < 0 || time >= args.windowMs || time < (points.at(-1)?.[2] ?? 0)) return;
     const bounds = field.getBoundingClientRect();
     if (points.length === 20_000) {
-      cancelAnimationFrame(frame);
       end(message("Hareket sınırı aşıldı. Testi yeniden başlat.", "Movement limit exceeded. Restart the test."));
       return;
     }
@@ -157,31 +208,39 @@ export function mountDemo(parent, args, publish) {
   }, options);
   modePicker.addEventListener("change", event => {
     mode = event.target.value;
-    points = [];
-    progress.value = 0;
-    count.textContent = "15 s";
-    fullRedraw = true;
+    resetCanvas();
     start.textContent = message("Testi başlat", "Start test");
     instruction();
+    updateControls();
     draw(performance.now());
     publish({action: "clear"});
   }, options);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && active) {
-      cancelAnimationFrame(frame);
+    if (document.hidden && phase !== "idle") {
       end(message("Sekme görünür olmaktan çıktı. Testi yeniden başlat.", "The tab was hidden. Restart the test."));
     }
   }, options);
-  const observer = new ResizeObserver(() => { if (!active) draw(performance.now()); });
+  const observer = new ResizeObserver(() => { if (phase !== "playing") draw(performance.now()); });
   observer.observe(field);
-  function instruction() {
-    status.textContent = mode === "human"
-      ? message("Hedefleri fareyle seç.", "Select the targets with your mouse.")
-      : message("Sentetik senaryo bu alanda çizilir.", "The synthetic scenario is drawn inside this area.");
-  }
+  setProgress(0);
   instruction();
+  updateControls();
   return {
-    refresh() { fullRedraw = true; if (!active) draw(performance.now()); },
+    update(next) {
+      const oldAvailable = canStart();
+      available = next.archiveModes;
+      if (phase === "idle" && oldAvailable !== canStart()) instruction();
+      updateControls();
+      if (phase !== "loading" || next.playback?.request !== pending) return;
+      if (!next.playback.points) {
+        end(message("Test kaydı okunamadı veya doğrulanamadı.", "The test record could not be read or verified."));
+        return;
+      }
+      points = next.playback.points;
+      archive = prepare({points, clicks: [], windowMs: args.windowMs});
+      play();
+    },
+    refresh() { fullRedraw = true; if (phase !== "playing") draw(performance.now()); },
     stop() { observer.disconnect(); events.abort(); cancelAnimationFrame(frame); root.remove(); },
   };
 }

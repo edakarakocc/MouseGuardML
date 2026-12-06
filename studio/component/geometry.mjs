@@ -85,13 +85,3 @@ export function groupScale(traces) {
 export function clockStep(seconds, elapsedMilliseconds, multiplier, duration) {
   return Math.min(duration, seconds + Math.max(0, elapsedMilliseconds) * multiplier / 1000);
 }
-
-export function localFixture(kind) {
-  const line = Array.from({length: 61}, (_, i) => [70 + 7 * i, 210 - 2 * i, 20 * i]);
-  const route = [[70, 190, 0], [120, 126, 170], [192, 100, 370], [280, 145, 690],
-                 [355, 220, 915], [420, 210, 1250], [490, 90, 1760]];
-  const point = [490, 90, 0];
-  if (kind === "click") return {points: [], clicks: [[...point, "left"]]};
-  if (kind === "line") return {points: line, clicks: [[...line.at(-1), "left"]]};
-  return {points: route, clicks: [[...route[3], "right"], [...route.at(-1), "left"]]};
-}

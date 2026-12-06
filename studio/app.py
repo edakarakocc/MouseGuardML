@@ -206,7 +206,7 @@ def about(ui):
     st.html(f"""
         <section class="project-identity">
           <span class="research-mark" aria-hidden="true"></span>
-          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus} · v0.7.0</small>
+          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus} · v0.7.1</small>
         </section>
         <ol class="project-workflow" aria-label="{workflow_label}">{workflow}</ol>
         <ul class="project-tech" aria-label="{tech_label}">{"".join(technologies)}</ul>

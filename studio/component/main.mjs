@@ -35,7 +35,10 @@ window.addEventListener("message", event => {
       onSelect: (label, index) => value({identity, label, index, action: "trace"}),
     });
     app.dataset.viewIdentity = identity;
-  } else if (themeChanged) view?.refresh();
+  } else {
+    view?.update?.(args);
+    if (themeChanged) view?.refresh();
+  }
 });
 
 const resize = new ResizeObserver(() => {
