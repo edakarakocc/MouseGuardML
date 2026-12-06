@@ -1,48 +1,53 @@
-"""Product demo acceptance with a real-duration Chrome pointer capture."""
+"""Chrome regression for all demo inputs and model output."""
 
+import json
 import os
 import time
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(
-    os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v060/presentation/screenshots")
-)
+from browser_check import route
+from inference import capture_features, predict
+from research import CLASSES, MODEL_VARIANT, linked, root
+
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v070/demo"))
+VIEWPORTS = ((1366, 768), (1920, 1080), (820, 1180), (390, 844))
 
 
-def open_demo(page, theme="dark"):
-    page.goto(f"{URL}/?page=demo&lang=en&theme={theme}")
-    expect(
-        page.get_by_role("heading", name="Human or bot?", exact=True)
-    ).to_be_visible()
-    expect(page.locator(".mg-sidebar")).to_have_count(0)
-    frame = page.frame_locator("iframe").first
-    expect(frame.get_by_role("button", name="Start test", exact=True)).to_be_visible()
-    return frame
+def model_result(page, *, source, capture=True):
+    panel = page.locator(".demo-results")
+    expect(panel.locator(".demo-source")).to_contain_text(source, timeout=15000)
+    expect(panel.locator(".demo-measurements dd")).to_have_count(8)
+    expect(panel.locator(".demo-probabilities dt")).to_have_text(
+        [labels[1] for labels in CLASSES.values()]
+    )
+    assert not page.locator("details").count()
+    probabilities = panel.locator("meter").evaluate_all(
+        "nodes => Object.fromEntries(nodes.map(node => [node.closest('[data-label]').dataset.label, node.value]))"
+    )
+    assert abs(sum(probabilities.values()) - 1) < 1e-9
+    label = panel.locator("h2 span").get_attribute("data-label")
+    if capture:
+        payload = page.evaluate("window.demoPayload")
+        features = capture_features(payload["points"]).iloc[0].to_dict()
+        expected_label, expected = predict(features)
+        assert label == expected_label and probabilities == expected
+    return {"prediction": label, "probabilities": probabilities}
 
 
-def main():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome")
-        page = browser.new_page(viewport={"width": 1366, "height": 768})
-        errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        frame = open_demo(page)
-        frame.get_by_role("button", name="Start test", exact=True).click()
-        expect(frame.get_by_role("status")).to_have_text(
-            "Recording complete.", timeout=18000
-        )
-        expect(page.get_by_text("At least 20 mouse moves", exact=False)).to_be_visible()
-        start = time.monotonic()
-        frame.get_by_role("button", name="Restart test").click()
-        expect(page.get_by_text("At least 20 mouse moves", exact=False)).to_have_count(
-            0
-        )
-        board = frame.locator(".board")
-        initial = board.evaluate("node => node.toDataURL()")
+def run_test(page, frame, mode, *, pointer=False):
+    button = frame.get_by_role(
+        "button", name="Start test" if mode else "Restart test", exact=True
+    )
+    result_panel = page.locator(".demo-results")
+    expect(result_panel).to_be_visible()
+    bounds = result_panel.bounding_box()
+    started = time.monotonic()
+    button.click()
+    board = frame.locator(".board")
+    initial = board.evaluate("node => node.toDataURL()")
+    if pointer:
         for _ in range(7):
             target = frame.locator(".demo-target")
             rect = target.bounding_box()
@@ -51,56 +56,78 @@ def main():
             )
             page.mouse.down()
             page.mouse.up()
+    expect(frame.get_by_role("status")).to_have_text(
+        "Recording complete.", timeout=18000
+    )
+    assert 14.9 <= time.monotonic() - started <= 21
+    if pointer or mode:
+        assert board.evaluate("node => node.toDataURL()") != initial
+    return bounds
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=os.getenv("MOUSEGUARD_BROWSER", "chrome"))
+        page = browser.new_page(viewport={"width": 1366, "height": 768})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("""window.addEventListener("message", event => {
+          const payload = event.data?.value;
+          if (payload?.action === "predict") window.demoPayload = payload;
+        });""")
+        route(page, "demo", "en", "dark")
+        frame = page.frame_locator("iframe").first
+        frame.get_by_role("button", name="Start test", exact=True).click()
         expect(frame.get_by_role("status")).to_have_text(
             "Recording complete.", timeout=18000
         )
-        assert 14.9 <= time.monotonic() - start <= 19
-        assert board.evaluate("node => node.toDataURL()") != initial
-        expect(
-            page.get_by_role("heading", name="Model prediction", exact=False)
-        ).to_be_visible(timeout=15000)
-        probabilities = page.locator(".demo-probabilities meter")
-        expect(probabilities).to_have_count(3)
-        assert (
-            abs(
-                sum(
-                    probabilities.evaluate_all("items => items.map(item => item.value)")
-                )
-                - 1
-            )
-            < 1e-9
-        )
-        expect(page.get_by_text("Eight movement features", exact=True)).to_be_visible()
-        page.screenshot(path=OUTPUT / "demo-result-1366x768.png")
-        page.set_viewport_size({"width": 1920, "height": 1080})
-        expect(probabilities).to_have_count(3)
-        page.screenshot(path=OUTPUT / "demo-result-1920x1080.png")
+        expect(page.get_by_text("At least 20 mouse moves", exact=False)).to_be_visible()
+        before = run_test(page, frame, False, pointer=True)
+        report = {"human": model_result(page, source="Live mouse recording")}
+        after = page.locator(".demo-results").bounding_box()
+        assert abs(before["y"] - after["y"]) < 2 and abs(before["x"] - after["x"]) < 2
+        for width, height in VIEWPORTS:
+            page.set_viewport_size({"width": width, "height": height})
+            expect(page.locator(".demo-probabilities meter")).to_have_count(3)
+            page.screenshot(path=OUTPUT / f"demo-result-{width}x{height}.png")
         page.set_viewport_size({"width": 1366, "height": 768})
         frame.get_by_role("button", name="Restart test").click()
-        expect(
-            page.get_by_role("heading", name="Model prediction", exact=False)
-        ).to_have_count(0)
-        page.get_by_role("link", name="Home", exact=True).click()
-        expect(
-            page.get_by_role("heading", name="Every movement has a character.")
-        ).to_be_visible()
-        page.goto(f"{URL}/?lang=tr&theme=dark")
-        expect(
-            page.get_by_role("heading", name="Her hareketin bir karakteri vardır.")
-        ).to_be_visible()
-        page.screenshot(path=OUTPUT / "home-1366x768.png")
-        for width, height in ((1920, 1080), (820, 1180), (390, 844)):
-            page.set_viewport_size({"width": width, "height": height})
-            open_demo(page, "light")
-            assert page.locator(".stMain").evaluate(
-                "el => el.scrollWidth <= el.clientWidth + 1"
+        expect(page.locator(".demo-probabilities meter")).to_have_count(0)
+        frame.get_by_role("button", name="Stop test").click()
+        expect(frame.get_by_role("status")).to_have_text("Test stopped.")
+        expect(page.locator(".demo-probabilities meter")).to_have_count(0)
+        for mode in ("moderate_bot", "advanced_bot"):
+            label = CLASSES[mode][1]
+            frame.get_by_role("radio", name=label, exact=True).check()
+            run_test(page, frame, True)
+            report[mode] = model_result(page, source=f"Synthetic scenario · {label}")
+            page.screenshot(path=OUTPUT / f"demo-{mode}-1366x768.png")
+        if not os.getenv("MOUSEGUARD_QA_NO_RAW"):
+            page.get_by_role("button", name="Test archive record").click()
+            report["archive"] = model_result(
+                page, source="Actual archive label", capture=False
             )
-            page.screenshot(path=OUTPUT / f"demo-light-{width}x{height}.png")
+            expected = linked(root(), MODEL_VARIANT, "test").iloc[0].label
+            outcome = (
+                "Match" if report["archive"]["prediction"] == expected else "Mismatch"
+            )
+            expect(page.locator(".demo-source")).to_have_text(
+                f"Actual archive label · {CLASSES[expected][1]} · {outcome}"
+            )
         assert not errors, errors
         browser.close()
-    print(
-        "Demo: insufficient movement, full 15-second capture, model result, restart, navigation, and three responsive widths passed"
+    (OUTPUT / "demo-verification.json").write_text(
+        json.dumps(report, indent=2), encoding="utf-8"
     )
+    print(
+        "Human and 2 synthetic captures, real model probabilities, insufficient movement, stop, restart, responsive results",
+        flush=True,
+    )
+    if "archive" in report:
+        print(
+            "Verified labelled archive input and displayed model comparison", flush=True
+        )
 
 
 if __name__ == "__main__":

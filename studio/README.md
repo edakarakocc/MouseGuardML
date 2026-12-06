@@ -1,6 +1,6 @@
-# MouseGuard ML · Research Studio v0.6.0
+# MouseGuard ML · v0.7.0
 
-MouseGuard ML, projeyi tanıtan bir karşılama sayfası ve ayrı bir araştırma stüdyosu sunar. Studio, yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
+Ana Sayfa, Canlı Demo, Yörünge Analizi ve Proje Hakkında aynı üst menüyü kullanır. Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir.
 
 ## Başlatma
 
@@ -12,76 +12,41 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run studio/app.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-[Karşılama sayfasını açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. `?page=overview` Studio'yu, `?page=demo` gerçek model demosunu doğrudan açar. Studio'nun kenar menüsü masaüstünde daraltılabilir, mobilde düğme ve Escape tuşuyla kapanır. Karşılama sayfasındaki Canvas animasyonu temsili bir çizimdir ve tarayıcının azaltılmış hareket tercihini izler.
+[MouseGuard ML’yi açın](http://127.0.0.1:8502). Karşılama sayfasının animasyonu temsilidir ve tarayıcının azaltılmış hareket tercihini izler. Eski sayfa bağlantıları ilgili yeni sayfaya yönlenir.
 
-## Veriler ve kayıtlar
+## Canlı Demo ve model
 
-Ana Sayfa, Canlı Demo ve Araştırma Stüdyosu üst navigasyondan açılır. Canlı Demo, 15 saniyelik fare penceresini tarayıcı belleğinde toplar ve Streamlit oturumuna iletir. Özgün notebook hücreleri 15 ve 18 özellikleri hesaplar. Kayıt kalıcı depoya yazılmaz. Sonuçların kaynakları ve canlı girişin sınırlamaları [akademik denetimde](ACADEMIC_AUDIT.md) açıklanır.
+İnsan modu Canvas içindeki 15 saniyelik fare hareketlerini kaydeder. Orta bot ve gelişmiş bot modları bu alanda sentetik çizgiler oynatır. Yerel arşiv bağlandığında 15 saniyelik Test ayrımından her sınıf için ilk üç doğrulanmış kayıt da denenebilir. Ekran gerçek arşiv etiketini veya sentetik senaryo türünü model tahmininden ayrı gösterir.
 
-## Yerel model ve dağıtım
+Üç mod ve arşiv seçeneği özgün notebook’un 15 ve 18 numaralı (sıfır tabanlı) hücrelerinden sekiz hareket özelliğini hesaplar. Studio, birleşik depodaki `outputs/gradient_boosting_model.pkl` dosyasını kullanır ve yüklemeden önce SHA-256 özetini ve scikit-learn 1.9.1 sürümünü doğrular. Model sonuçları Streamlit sürecinde üretilir. Kayıtlar geçerli oturumun belleğinde tutulur. Canlı tarayıcı girişi CSS pikseli kullanır. Arşiv test ölçümleri ve canlı girişin sınırları [akademik denetimde](ACADEMIC_AUDIT.md) yer alır.
 
-Studio, birleşik depodaki `outputs/gradient_boosting_model.pkl` dosyasını doğrudan kullanır. Bu dosya Eda’nın [akademik commit’inden](https://github.com/edakarakocc/MouseGuardML/tree/b1e784c8289bc0ee88261e81757afdcf97b6800c) alınmıştır. Studio yükleme öncesi scikit-learn 1.9.1 sürümünü ve modelin SHA-256 değerini doğrular. Model eksikken araştırma ekranları açılır ve tahmin yapılamadığını bildirir.
+## Yörünge arşivi
 
-Community Cloud giriş noktası `studio/app.py`. Python 3.12 ve `studio/requirements.txt` kullanılır. Birleşik dal model dosyasını içerir. Studio kendi sürecinde çıkarım yapar. Yerel ham olay arşivi, arşiv yörüngeleri ve segment görünümleri için gerekir.
+Yörünge Analizi 15 saniye ve Test seçimiyle açılır. Yedi deney ve üç ayrım arasında geçiş yapılabilir. Rastgele örnek seçimi mevcut ayrımda her sınıf için bir gerçek kayıt seçer. Oynatıcı özgün koordinatları, zaman farklarını ve ortak karşılaştırma ölçeğini korur.
 
-Sunum paketi, depodaki kayıtlı modele çıkarım yapılarak yeniden dışa aktarılabilir. Yerel ortama yalnızca dışa aktarım için `matplotlib`, API eşdeğerliği için `fastapi==0.165.1` ve `httpx` kurulur. Proje kökünde:
+İlk görünüm için her sınıfta en az 10 saniye ve 50 hareket içeren kayıtlar arasından yol uzunluğu medyana en yakın 12 örnek incelendi. Her sınıfta iki eksen açıklığından küçük olanı en büyük olan kayıt gösterilir. Bu seçim yalnızca ilk görünümü etkiler.
 
-```powershell
-$env:PYTHONPATH = 'studio'
-.\.venv\Scripts\python.exe -B studio/export_evidence.py .venv/studio-qa-v060/presentation --report studio/academic_results.json --charts
-.\.venv\Scripts\python.exe -B studio/tests/inference_check.py
-.\.venv\Scripts\python.exe -B studio/tests/demo_check.py
-```
+Yayımlanan 21 özellik CSV’si ve toplu sayılar depoda bulunur. Yörüngeler için olay dosyaları, segment manifestleri ve satır eşleştirme metadata’sı [veri hazırlama rehberine](../dataset_metadata/README.md) göre yerelde oluşturulur. Arşiv başka bir dizindeyse `MOUSEGUARD_RESEARCH_DIR` değişkenini bu çalışma ağacının köküne ayarlayın. Oynatıcı CSV ile manifesti SHA-256, satır sırası, hareket sayısı ve etiket üzerinden eşleştirir. Tıklama deneyi Phase 2 kayıtlarını kullanır. Arşiv eksikse Yörünge Analizi bir kaynak durumu gösterir, Canlı Demo fare ve sentetik senaryolarla çalışır.
 
-Temiz bir klonda depodaki test CSV’siyle model ve API eşdeğerliğini sınamak için `inference_check.py --published-only` kullanın. Varsayılan komut, yerel arşivdeki özellik pencerelerini de doğrular.
+## Yayın için kalan adım
 
-Model ve Optuna sayfaları varsayılan olarak kayıtlı akademik raporu okur. Aşağıdaki ortam değişkenleri ile raporlar değiştirilebilir.
+Community Cloud giriş dosyası `studio/app.py`, bağımlılıklar `studio/requirements.txt`, Python 3.12. Depo model çıkarımı için gereken dosyaları içerir. Yayımlanacak yörüngeler için arşivden yalnızca gerekli göreli zamanlı koordinat ve sınıf bilgisi seçilmeli. Oturum ve katılımcı kimlikleri, web günlükleri, mutlak zamanlar ve diğer bağlayıcı alanlar hariç tutulmalı. Fare hareketi davranışsal veri olduğu için kalan örneklerin yeniden tanımlanabilirliği ve paylaşım kapsamı ayrıca incelenmeli. Onaylanan dosyalar için atıf, değişiklik açıklaması, ticari olmayan kullanım ve aynı lisans koşulları korunmalı. [Veri kaynağı](https://m4d.iti.gr/web-bot-detection-dataset/) · [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/)
 
-Proje Hakkında sayfasındaki Metodoloji bağlantısı [Türkçe ve İngilizce akademik özeti](METHODOLOGY.md) GitHub’da açar.
-
-Yayımlanmış 21 CSV ile toplu deney sayıları doğrudan depodan okunur. Yerel olay dosyaları, segment manifestleri ve satır eşleştirme metadata'sı [veri hazırlama rehberine](../dataset_metadata/README.md) göre oluşturulur. Ayrı bir veri çalışma ağacınız varsa `MOUSEGUARD_RESEARCH_DIR` değişkenini onun köküne ayarlayın. Modern oynatıcı her CSV'yi manifestiyle özet, sıra, hareket sayısı ve etiket üzerinden eşleştirir. Windows Git satır sonlarını dönüştürdüyse özellik dosyası yayımlanan LF biçiminde doğrulanır. Hareketler kaynak koordinatlarını ve zamanlarını kullanır. Kaynak saati veya konumu eksik bir tıklama için işaret çizilmez.
-
-Veri Setleri, Yörünge Analizi ve Segmentasyon ortak deney ve ayrım seçicilerini kullanır. İki fazın kaynak bilgisi metadata'da korunur. Phase 1 kayıtlarında tıklama zamanları eksik olduğu için Tıklama deneyi Phase 2'den oluşur. Veri tablosu bir seferde 10 satır gösterir. Sütun başlıkları sıralamayı, sıra düğmesi sekiz değeri ve yerel arşiv bağlıysa doğrulanmış yörüngeyi açar. Mobilde bütün değerler satır detayında okunabilir. Segmentasyon zaman çizelgesinden kabul edilen bir pencereye tıklamak, seçili segmenti özgün oturumun yanında açar. Klavye ile erişilen Segment seçicisi de aynı kaydı açar.
-
-Canlı Tespit'te dört hedef testinin üst sınırı 30, kutucuk testinin üst sınırı 60 saniyedir. Kayıt tarayıcı belleğinde başlar. Kullanıcı isterse JSON indirir veya kaydı geçerli Studio oturumunun belleğine gönderir. Bot Laboratuvarı'nın üç yerel, geometrik senaryosu Canvas içinde çalışır.
-
-## Yörünge önizlemeleri
-
-Genel Bakış ve Yörünge Analizi'nin varsayılanı Phase 2 eğitim ayrımındaki beş saniyelik segmentlerdir. Her sınıfta hareket süresi en az 4 saniye, hareket sayısı en az 50 olan örnekler değerlendirildi. Toplam yol uzunluğunun sınıf içindeki orta iki çeyreğinden medyana en yakın 12 kayıt incelendi. İki eksendeki açıklıklardan küçük olanı en büyük olan kayıt seçildi. Böylece her panelde iki boyutlu hareket görünür. Bu üç seçim yalnızca arayüzün ilk görünümünü belirler.
-
-## Sonuç dosyalarını bağlama
-
-`MOUSEGUARD_MODEL_RESULTS` değişkeni yerel UTF-8 JSON dosyasını gösterir. Kök nesne `schema: 1` ve `runs` listesini içerir. Her öğe aşağıdaki alanları kullanır.
-
-| Alan | İçerik |
-|---|---|
-| `dataset` | CSV klasör adı, örneğin `v3_window_5s` |
-| `algorithm` | Random Forest, Decision Tree, Logistic Regression, SVM veya KNN |
-| `split` | `train`, `validation` veya `test` |
-| `metrics` | Ölçülmüş `accuracy`, `macro_f1`, `precision`, `recall`, `roc_auc` veya `training_seconds` alanları |
-| `confusion` | İsteğe bağlı `labels` ve `counts`. Üç özgün sınıf etiketi ve bu sıraya göre 3×3 tam sayı matrisi. Satırlar gerçek, sütunlar tahmin edilen sınıftır. |
-
-`MOUSEGUARD_OPTUNA_RESULTS` için kök nesne `schema: 1` ve `studies` listesidir. Her çalışma `dataset`, `algorithm`, `metric`, `direction` (`maximize` veya `minimize`) ve `trials` alanlarını içerir. Her tamamlanmış deneme benzersiz `number`, sayısal `value` ve `params` nesnesi taşır. İsteğe bağlı `parameter_importance` alanı parametre adlarını 0–1 önem değerleriyle eşleştirir. `before` ve `after` ölçüm nesneleri, yukarıdaki metrik şemasını kullanır.
-
-Önceki `MOUSEGUARD_MODEL_REPORT` şeması ve salt okunur `MOUSEGUARD_MODEL_ARTIFACT` bilgisi Model Karşılaştırma ekranında desteklenir. Gelecekteki canlı model bağlantısının giriş noktası `traces.read_browser_recording` ile doğrulanmış `Trace` nesnesidir. Koordinatlar test alanına, zaman damgaları kaydın başlangıcına görelidir. Canlı ekranda model bağlantısı bekleniyorsa yalnızca kayıt ve oynatma kontrolleri gösterilir.
-
-## Community Cloud
-
-Giriş dosyası `studio/app.py`, bağımlılıklar `studio/requirements.txt`, Python 3.12. Sürüm deposundaki araştırma CSV'leri ve toplu sayılar doğrudan görüntülenir. Yerel arşivi olmayan ortamda yörünge ve segment ekranları kaynak durumunu bildirir. Model raporları isteğe bağlıdır. [Streamlit dosya yerleşimi](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
-
-Özellik CSV'leri Web Bot Detection Dataset'in CC BY-NC-SA 2.0 uyarlamasıdır. [Tam veri atfı ve lisans](../dataset_metadata/README.md#veri-atfı-ve-lisansı). Manrope, SIL Open Font License 1.1 kapsamında yerel yazı tipi dosyalarıyla sunulur. [Manrope lisansı](assets/OFL-Manrope.txt)
-
-Proje Hakkında ekranındaki teknoloji ikonları [Simple Icons 15.21.0](https://www.npmjs.com/package/simple-icons/v/15.21.0) paketinden gelir. SVG seti CC0 kapsamında dağıtılır. Marka hakları ilgili sahiplerine aittir. [Simple Icons lisansı](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
+[Metodoloji](METHODOLOGY.md) · [Manrope lisansı](assets/OFL-Manrope.txt) · [Teknoloji ikonları lisansı](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
 
 ## Kontroller
 
 ```powershell
-$env:PYTHONPATH='studio'
+$env:PYTHONPATH = 'studio'
 .\.venv\Scripts\python.exe -B -m unittest discover -s studio/tests -v
 node --test studio/tests/geometry.test.mjs
+.\.venv\Scripts\python.exe -B studio/tests/inference_check.py --published-only
 .\.venv\Scripts\python.exe -B studio/tests/portal_check.py
 .\.venv\Scripts\python.exe -B studio/tests/browser_check.py
 .\.venv\Scripts\python.exe -B studio/tests/trajectory_matrix.py
+.\.venv\Scripts\python.exe -B studio/tests/demo_check.py
 ```
 
-Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` masaüstü ekran görüntülerini ve mobil satır detayını `.venv/studio-qa-v060/` altında kaydeder. `browser_check.py` araştırma ve kayıt akışlarını dört çözünürlükte sınar ve görüntüleri `regression/` altında saklar. `trajectory_matrix.py` yerel olay arşiviyle 21 deney ve ayrım kombinasyonunda kayıt seçimi, oynatma, veri tablosundan yörünge bağlantısı ve segmentasyon kontrollerini çalıştırır. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham katalog olmadan araştırma ekranlarını sınamak için `MOUSEGUARD_QA_NO_RAW=1` kullanın.
+API eşdeğerliği için test ortamına `fastapi==0.165.1` ve `httpx` kurulur. `--published-only` bayrağı yalnızca depodaki Test CSV’sini kullanır. Bayrak kaldırıldığında yerel arşivdeki özgün özellik pencereleri de denetlenir. Tarayıcı testleri Playwright ve Chrome gerektirir. Test adresi ve ekran görüntüsü dizini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile ayarlanabilir. Arşivsiz çalışma için `MOUSEGUARD_QA_NO_RAW=1` kullanın ve yörünge matrisini yerel arşiv bağlıyken çalıştırın.
+
+Kayıtlı modelden sunum çıktıları üretmek için `studio/export_evidence.py` kullanılır. `--charts` seçeneği `matplotlib` gerektirir. [Ölçüm kaynağı](academic_results.json)

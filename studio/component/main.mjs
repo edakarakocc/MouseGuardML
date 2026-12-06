@@ -1,7 +1,5 @@
-import {mountCapture, mountLab} from "./capture.mjs";
 import {mountPlayer} from "./player.mjs";
 import {setLanguage, t} from "./i18n.mjs";
-import {mountTable} from "./table.mjs";
 import {mountDemo} from "./demo.mjs";
 
 const app = document.getElementById("app");
@@ -15,6 +13,12 @@ window.addEventListener("message", event => {
   if (event.source !== window.parent || event.data?.type !== "streamlit:render") return;
   const args = event.data.args;
   if (!args) return;
+  if (args.fonts && !document.getElementById("mouseguard-fonts")) {
+    const style = document.createElement("style");
+    style.id = "mouseguard-fonts";
+    style.textContent = args.fonts;
+    document.head.append(style);
+  }
   setLanguage(args.lang);
   document.documentElement.lang = args.lang === "en" ? "en" : "tr";
   app.setAttribute("aria-label", t("Fare hareketi çalışma alanı"));
@@ -25,10 +29,7 @@ window.addEventListener("message", event => {
   if (identity !== args.identity) {
     identity = args.identity;
     view?.stop();
-    if (args.view === "live") view = mountCapture(app, value);
-    else if (args.view === "lab") view = mountLab(app, value);
-    else if (args.view === "demo") view = mountDemo(app, args, value);
-    else if (args.view === "table") view = mountTable(app, args, value);
+    if (args.view === "demo") view = mountDemo(app, args, value);
     else view = mountPlayer(app, args.traces, {
       compact: args.compact, startFull: true,
       onSelect: (label, index) => value({identity, label, index, action: "trace"}),

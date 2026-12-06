@@ -19,7 +19,7 @@ EXPERIMENTS = {
 }
 SPLITS = {"Eğitim": "train", "Doğrulama": "validation", "Test": "test"}
 CLASSES = ("human", "moderate_bot", "advanced_bot")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v060"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v070"))
 
 
 def configure(page, experiment, split):
@@ -110,48 +110,16 @@ def check_trajectory(page, experiment, split):
     arrows = player.get_by_role("button", name="Yön", exact=True)
     arrows.click()
     expect(arrows).to_have_attribute("aria-pressed", "true")
+    check_comparison(page, player)
 
 
-def check_dataset_link(page, experiment, split):
-    route(page, "datasets")
-    configure(page, experiment, split)
-    table = active_canvas(page, experiment, split)
-    row = table.locator("tbody tr").first
-    row_button = row.locator(".mg-row-link")
-    record = row_button.get_attribute("data-row")
-    label = row.locator(".mg-class-tag").get_attribute("data-class")
-    row_button.click()
-    table.get_by_role("button", name="Satırın yörüngesini aç").click()
-    expect(
-        page.get_by_role("heading", name="Yörünge Analizi", exact=True)
-    ).to_be_visible()
-    expect(page).to_have_url(re.compile(r"page=trajectories"))
-    for selection in (experiment, split):
-        expect(
-            page.locator(".st-key-experiment-controls").get_by_role(
-                "button", name=selection, exact=True
-            )
-        ).to_have_attribute("kind", "segmented_controlActive")
-    player = active_canvas(page, experiment, split)
-    expect(player.locator(".slot")).to_have_count(3)
-    expect(trace_panel(player, label)).to_have_value(record)
-    assert_healthy(page)
-
-
-def check_segmentation(page, experiment, split):
-    route(page, "segmentation")
-    configure(page, experiment, split)
-    player = active_canvas(page, experiment, split)
-    expect(
-        player.get_by_role("heading", name="Özgün oturum", exact=True)
-    ).to_be_visible()
-    if experiment != "Tam oturum":
-        expect(page.locator(".js-plotly-plot").first).to_be_visible()
-        # An accepted window is shown when the default session has one.
-        if page.get_by_test_id("stSelectbox").count() == 2:
-            expect(
-                player.get_by_role("heading", name="Seçilen segment", exact=True)
-            ).to_be_visible()
+def check_comparison(page, player):
+    expect(page.locator(".trace-features tbody tr")).to_have_count(8)
+    expect(page.locator(".trace-features th[data-label]")).to_have_count(3)
+    before = {label: trace_panel(player, label).input_value() for label in CLASSES}
+    page.get_by_role("button", name="Rastgele örnek").click()
+    for label in CLASSES:
+        expect(trace_panel(player, label)).not_to_have_value(before[label])
     assert_healthy(page)
 
 
@@ -170,10 +138,6 @@ def main():
                 try:
                     check_trajectory(page, experiment, split)
                     result["trajectory"] = "passed"
-                    check_dataset_link(page, experiment, split)
-                    result["dataset_link"] = "passed"
-                    check_segmentation(page, experiment, split)
-                    result["segmentation"] = "passed"
                     assert len(errors) == start, errors[start:]
                     result["status"] = "passed"
                 except Exception as error:

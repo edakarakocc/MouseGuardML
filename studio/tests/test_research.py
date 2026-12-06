@@ -45,7 +45,7 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             research.events(research.ROOT, "../../.gitignore", "x")
 
-    def test_english_model_and_study_empty_states(self):
+    def test_legacy_model_paths_reach_about_with_pending_statuses(self):
         for page in ("models", "optimization"):
             with (
                 self.subTest(page=page),
@@ -63,8 +63,12 @@ class ResearchTests(unittest.TestCase):
                 app.query_params.update(page=page, lang="en", theme="light")
                 app.run()
                 self.assertFalse(app.exception)
+                self.assertEqual(app.query_params["page"], ["about"])
                 self.assertTrue(
-                    any("results yet" in node.body for node in app.get("html"))
+                    any(
+                        node.body.count("<small>Pending</small>") == 2
+                        for node in app.get("html")
+                    )
                 )
 
     def test_external_report_contract_validation(self):
@@ -101,7 +105,7 @@ class ResearchTests(unittest.TestCase):
                     read_results("TEST_RESEARCH_REPORT", "studies"), [study]
                 )
 
-    def test_model_and_study_render_from_report_contract(self):
+    def test_about_statuses_read_the_model_and_study_contracts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             run_path, study_path = root / "run.json", root / "study.json"
@@ -143,10 +147,14 @@ class ResearchTests(unittest.TestCase):
                     "MOUSEGUARD_MODEL_REPORT": "",
                 },
             ):
-                for page in ("models", "optimization"):
-                    with self.subTest(page=page):
-                        app = AppTest.from_file("studio/app.py", default_timeout=15)
-                        app.query_params.update(page=page, lang="en", theme="light")
-                        app.run()
-                        self.assertFalse(app.exception)
-                        self.assertEqual(len(app.get("plotly_chart")), 2)
+                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app.query_params.update(page="about", lang="en", theme="light")
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.query_params["page"], ["about"])
+                self.assertTrue(
+                    any(
+                        node.body.count("<small>Ready</small>") == 4
+                        for node in app.get("html")
+                    )
+                )

@@ -43,8 +43,9 @@ FEATURES = {
 }
 FULL = "v1_full_session"
 SHORT = "v3_window_5s"
+MODEL_VARIANT = "v5_window_15s"
 CLICK = "v7_click_based"
-WINDOWS = dict(zip(tuple(VARIANTS)[1:-1], (2, 5, 10, 15, 30)))
+WINDOWS = dict(zip(tuple(VARIANTS)[1:-1], (2, 5, 10, 15, 30), strict=True))
 
 
 def root():
