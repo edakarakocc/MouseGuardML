@@ -21,10 +21,10 @@ from design import (
     split_control,
 )
 from inference import (
+    ROOT,
     WINDOW_MS,
     InsufficientMovement,
     ModelUnavailable,
-    academic_root,
     capture_features,
     predict,
 )
@@ -663,7 +663,7 @@ def model_figures(ui):
         ),
     )
     for filename, caption in figures:
-        path = academic_root() / "outputs" / filename
+        path = ROOT / "outputs" / filename
         if path.is_file():
             st.image(str(path), caption=caption)
         else:

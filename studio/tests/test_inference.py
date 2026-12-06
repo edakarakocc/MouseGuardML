@@ -1,4 +1,6 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from inference import (
@@ -36,9 +38,9 @@ class InferenceTests(unittest.TestCase):
             trusted_model(b"unknown model")
 
     def test_missing_model_is_reported(self):
-        with patch("inference.academic_root") as root:
-            root.return_value.__truediv__.return_value.read_bytes.side_effect = (
-                FileNotFoundError
-            )
-            with self.assertRaisesRegex(ModelUnavailable, "unavailable"):
-                load_model()
+        with (
+            TemporaryDirectory() as directory,
+            patch("inference.MODEL_PATH", Path(directory) / "missing.pkl"),
+            self.assertRaisesRegex(ModelUnavailable, "unavailable"),
+        ):
+            load_model()

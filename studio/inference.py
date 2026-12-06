@@ -6,7 +6,6 @@ from importlib.metadata import PackageNotFoundError, version
 from importlib.util import module_from_spec, spec_from_file_location
 from io import BytesIO
 from pathlib import Path
-import os
 
 import pandas as pd
 
@@ -19,6 +18,7 @@ CLASSES = ("advanced_bot", "human", "moderate_bot")
 WINDOW_MS = 15_000
 MODEL_VERSION = "1.9.1"
 MODEL_SHA256 = "d386a4a1849e88486904a22589cb9edd1af8a22af7d9c7560a4dac311c71aef9"
+MODEL_PATH = ROOT / "outputs/gradient_boosting_model.pkl"
 
 
 class ModelUnavailable(RuntimeError):
@@ -27,10 +27,6 @@ class ModelUnavailable(RuntimeError):
 
 class InsufficientMovement(ValueError):
     pass
-
-
-def academic_root():
-    return Path(os.environ.get("MOUSEGUARD_ACADEMIC_ROOT") or ROOT)
 
 
 @lru_cache(maxsize=1)
@@ -50,9 +46,8 @@ def trusted_model(payload):
 
 
 def load_model():
-    path = academic_root() / "outputs/gradient_boosting_model.pkl"
     try:
-        payload = path.read_bytes()
+        payload = MODEL_PATH.read_bytes()
     except OSError as error:
         raise ModelUnavailable("Model file is unavailable") from error
     return trusted_model(payload)

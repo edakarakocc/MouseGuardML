@@ -20,9 +20,9 @@ Ana Sayfa, Canlı Demo ve Araştırma Stüdyosu üst navigasyondan açılır. Ca
 
 ## Yerel model ve dağıtım
 
-Studio, Eda’nın [akademik commit’indeki](https://github.com/edakarakocc/MouseGuardML/tree/b1e784c8289bc0ee88261e81757afdcf97b6800c) `outputs/gradient_boosting_model.pkl` dosyasını kullanır. Akademik ağaç ayrı bir dizindeyse `MOUSEGUARD_ACADEMIC_ROOT` değişkenini o dizine ayarlayın. Varsayılan kök deponun kendisidir. Studio, scikit-learn 1.9.1 sürümünü ve yayımlanmış modelin SHA-256 değerini yükleme öncesi doğrular. Modeli talep sırasında dışarıdan indirmez. Model eksikken araştırma ekranları açılır ve tahmin yapılamadığını bildirir.
+Studio, birleşik depodaki `outputs/gradient_boosting_model.pkl` dosyasını doğrudan kullanır. Bu dosya Eda’nın [akademik commit’inden](https://github.com/edakarakocc/MouseGuardML/tree/b1e784c8289bc0ee88261e81757afdcf97b6800c) alınmıştır. Studio yükleme öncesi scikit-learn 1.9.1 sürümünü ve modelin SHA-256 değerini doğrular. Model eksikken araştırma ekranları açılır ve tahmin yapılamadığını bildirir.
 
-Community Cloud giriş noktası `studio/app.py`. Python 3.12 ve `studio/requirements.txt` kullanılır. Dağıtıma alınacak checkout, Studio ile gözden geçirilmiş akademik model dosyasını birlikte içermelidir. Studio için FastAPI ya da başka bir servis gerekmez. Ham olay arşivi bulunmayan ortamda yalnızca arşiv yörüngelerine erişim kısıtlıdır.
+Community Cloud giriş noktası `studio/app.py`. Python 3.12 ve `studio/requirements.txt` kullanılır. Birleşik dal model dosyasını içerir. Studio kendi sürecinde çıkarım yapar. Yerel ham olay arşivi, arşiv yörüngeleri ve segment görünümleri için gerekir.
 
 Sunum paketi, depodaki kayıtlı modele çıkarım yapılarak yeniden dışa aktarılabilir. Yerel ortama yalnızca dışa aktarım için `matplotlib`, API eşdeğerliği için `fastapi==0.165.1` ve `httpx` kurulur. Proje kökünde:
 
@@ -32,6 +32,8 @@ $env:PYTHONPATH = 'studio'
 .\.venv\Scripts\python.exe -B studio/tests/inference_check.py
 .\.venv\Scripts\python.exe -B studio/tests/demo_check.py
 ```
+
+Temiz bir klonda depodaki test CSV’siyle model ve API eşdeğerliğini sınamak için `inference_check.py --published-only` kullanın. Varsayılan komut, yerel arşivdeki özellik pencerelerini de doğrular.
 
 Model ve Optuna sayfaları varsayılan olarak kayıtlı akademik raporu okur. Aşağıdaki ortam değişkenleri ile raporlar değiştirilebilir.
 

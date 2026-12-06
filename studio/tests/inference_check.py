@@ -1,5 +1,6 @@
 """Check the trusted model, Eda's unchanged FastAPI app, and archived features."""
 
+import argparse
 import importlib.util
 import math
 
@@ -11,18 +12,15 @@ from inference import (
     CLASSES,
     FEATURES,
     ROOT,
-    academic_root,
     capture_features,
     load_model,
     predict,
 )
 
 
-def main():
-    load_model()  # Authenticate the file before api.py opens the same local snapshot.
-    spec = importlib.util.spec_from_file_location(
-        "academic_api", academic_root() / "api.py"
-    )
+def main(*, published_only=False):
+    load_model()  # Authenticate the file before api.py opens the same artifact.
+    spec = importlib.util.spec_from_file_location("academic_api", ROOT / "api.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     variant = "v5_window_15s"
@@ -44,7 +42,14 @@ def main():
             assert result["prediction"] == observed
             assert result["probabilities"] == probabilities
             assert math.isclose(sum(probabilities.values()), 1)
+    print(f"{len(inputs)} FastAPI/model pairs matched")
+    if published_only:
+        return
     manifests = research.linked(research.root(), variant, "test")
+    if manifests is None:
+        raise RuntimeError(
+            "Local archive required for checking archived feature windows"
+        )
     for index in samples:
         trace = research.trace_for(
             research.root(), manifests.loc[index], "", variant=variant
@@ -58,10 +63,14 @@ def main():
             atol=1e-12,
             rtol=1e-12,
         )
-    print(
-        f"{len(inputs)} FastAPI/model pairs and {len(samples)} archived feature windows matched"
-    )
+    print(f"{len(samples)} archived feature windows matched")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--published-only",
+        action="store_true",
+        help="Check API parity using only files tracked in the repository",
+    )
+    main(published_only=parser.parse_args().published_only)

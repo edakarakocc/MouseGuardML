@@ -16,7 +16,7 @@ from sklearn.metrics import (
     log_loss,
 )
 
-from inference import CLASSES, FEATURES, MODEL_SHA256, ROOT, academic_root, load_model
+from inference import CLASSES, FEATURES, MODEL_SHA256, ROOT, load_model
 from research import VARIANTS
 from results import ALGORITHMS
 
@@ -158,9 +158,8 @@ def render_figures(directory, runs, study, stages, importance, permutation, matr
 
 
 def export(directory, report_path, *, charts=False):
-    academic = academic_root()
-    selection = notebook(academic, "02_split_selection.ipynb")
-    training = notebook(academic, "03_model_training.ipynb")
+    selection = notebook(ROOT, "02_split_selection.ipynb")
+    training = notebook(ROOT, "03_model_training.ipynb")
     runs = selection_runs(selection[3])
     study_output = output(training[3])
     records = re.findall(
@@ -307,9 +306,7 @@ def export(directory, report_path, *, charts=False):
         "permutationImportance",
         "confusionMatrix",
     ):
-        shutil.copyfile(
-            academic / "outputs" / f"{name}.png", directory / f"eda_{name}.png"
-        )
+        shutil.copyfile(ROOT / "outputs" / f"{name}.png", directory / f"eda_{name}.png")
     if charts:
         render_figures(directory, runs, study, stages, importance, permutation, matrix)
     print(json.dumps(final, indent=2))
