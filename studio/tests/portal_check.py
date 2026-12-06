@@ -1,4 +1,4 @@
-"""Chrome acceptance and full-resolution visual QA for v0.5.2."""
+"""Chrome acceptance and full-resolution visual QA for the product shell."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v052"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v060"))
 HERO = {
     "tr": "Her hareketin bir karakteri vardır.",
     "en": "Every movement has a character.",
@@ -77,10 +77,10 @@ def desktop(page):
       await new Promise(resolve => setTimeout(resolve,80));
       return before === canvas.toDataURL();
     }""")
-    page.get_by_role("link", name="Stüdyoyu keşfet").click()
+    page.get_by_role("link", name="Araştırmayı keşfet", exact=True).click()
     ready(page, "studio")
     sidebar = page.get_by_role("navigation", name="Stüdyo sayfaları")
-    expect(sidebar.get_by_role("link")).to_have_count(9)
+    expect(sidebar.get_by_role("link")).to_have_count(8)
     expect(sidebar.get_by_role("link", name="Genel Bakış")).to_have_attribute(
         "aria-current", "page"
     )
@@ -98,11 +98,12 @@ def desktop(page):
     expect(page.frame_locator("iframe").first.locator(".slot")).to_have_count(3)
     page.get_by_role("link", name="MouseGuard ML", exact=True).click()
     ready(page, "landing")
-    page.get_by_role("link", name="Canlı demo", exact=True).click()
-    ready(page, "studio")
+    page.get_by_role("link", name="Modeli dene", exact=True).click()
+    ready(page, "demo")
     expect(
-        page.frame_locator("iframe").first.get_by_role("button", name="Kaydı başlat")
+        page.frame_locator("iframe").first.get_by_role("button", name="Testi başlat")
     ).to_be_visible()
+    expect(page.locator(".mg-sidebar")).to_have_count(0)
     expect(page.get_by_role("link", name="Sunum modu")).to_have_count(0)
     expect(
         page.locator(".research-top").get_by_role("button", name="Tam ekran")
@@ -144,8 +145,10 @@ def handset(browser):
     expect(nav).to_be_hidden()
     expect(control).to_be_focused()
     control.tap()
-    nav.get_by_role("link", name="Canlı Tespit").tap()
-    expect(page.get_by_role("heading", name="Canlı Tespit", exact=True)).to_be_visible()
+    nav.get_by_role("link", name="Bot Laboratuvarı").tap()
+    expect(
+        page.get_by_role("heading", name="Bot Laboratuvarı", exact=True)
+    ).to_be_visible()
     expect(nav).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     route(page, "light", "en", "datasets")

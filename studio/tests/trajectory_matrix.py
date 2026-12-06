@@ -19,7 +19,7 @@ EXPERIMENTS = {
 }
 SPLITS = {"Eğitim": "train", "Doğrulama": "validation", "Test": "test"}
 CLASSES = ("human", "moderate_bot", "advanced_bot")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v051"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v060"))
 
 
 def configure(page, experiment, split):

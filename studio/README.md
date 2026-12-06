@@ -1,4 +1,4 @@
-# MouseGuard ML · Research Studio v0.5.2
+# MouseGuard ML · Research Studio v0.6.0
 
 MouseGuard ML, projeyi tanıtan bir karşılama sayfası ve ayrı bir araştırma stüdyosu sunar. Studio, yedi deneyin sekiz hareket özelliğini, yerel fare yörüngelerini ve Eda Karakoç'un sonuç dosyalarını gösterir. Akademik notebook'lar model eğitimi ve özellik hesaplamalarının kaynağıdır.
 
@@ -12,9 +12,28 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run studio/app.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-[Karşılama sayfasını açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. `?page=overview` Studio'yu, `?page=live` canlı demoyu doğrudan açar. Studio'nun kenar menüsü masaüstünde daraltılabilir, mobilde düğme ve Escape tuşuyla kapanır. Karşılama sayfasındaki Canvas animasyonu temsili bir çizimdir ve tarayıcının azaltılmış hareket tercihini izler.
+[Karşılama sayfasını açın](http://127.0.0.1:8502). Türkçe ve koyu tema varsayılandır. Dil ve tema aynı tarayıcıda saklanır ve URL üzerinden paylaşılabilir. `?page=overview` Studio'yu, `?page=demo` gerçek model demosunu doğrudan açar. Studio'nun kenar menüsü masaüstünde daraltılabilir, mobilde düğme ve Escape tuşuyla kapanır. Karşılama sayfasındaki Canvas animasyonu temsili bir çizimdir ve tarayıcının azaltılmış hareket tercihini izler.
 
 ## Veriler ve kayıtlar
+
+Ana Sayfa, Canlı Demo ve Araştırma Stüdyosu üst navigasyondan açılır. Canlı Demo, 15 saniyelik fare penceresini tarayıcı belleğinde toplar ve Streamlit oturumuna iletir. Özgün notebook hücreleri 15 ve 18 özellikleri hesaplar. Kayıt kalıcı depoya yazılmaz. Sonuçların kaynakları ve canlı girişin sınırlamaları [akademik denetimde](ACADEMIC_AUDIT.md) açıklanır.
+
+## Yerel model ve dağıtım
+
+Studio, Eda’nın [akademik commit’indeki](https://github.com/edakarakocc/MouseGuardML/tree/b1e784c8289bc0ee88261e81757afdcf97b6800c) `outputs/gradient_boosting_model.pkl` dosyasını kullanır. Akademik ağaç ayrı bir dizindeyse `MOUSEGUARD_ACADEMIC_ROOT` değişkenini o dizine ayarlayın. Varsayılan kök deponun kendisidir. Studio, scikit-learn 1.9.1 sürümünü ve yayımlanmış modelin SHA-256 değerini yükleme öncesi doğrular. Modeli talep sırasında dışarıdan indirmez. Model eksikken araştırma ekranları açılır ve tahmin yapılamadığını bildirir.
+
+Community Cloud giriş noktası `studio/app.py`. Python 3.12 ve `studio/requirements.txt` kullanılır. Dağıtıma alınacak checkout, Studio ile gözden geçirilmiş akademik model dosyasını birlikte içermelidir. Studio için FastAPI ya da başka bir servis gerekmez. Ham olay arşivi bulunmayan ortamda yalnızca arşiv yörüngelerine erişim kısıtlıdır.
+
+Sunum paketi, depodaki kayıtlı modele çıkarım yapılarak yeniden dışa aktarılabilir. Yerel ortama yalnızca dışa aktarım için `matplotlib`, API eşdeğerliği için `fastapi==0.165.1` ve `httpx` kurulur. Proje kökünde:
+
+```powershell
+$env:PYTHONPATH = 'studio'
+.\.venv\Scripts\python.exe -B studio/export_evidence.py .venv/studio-qa-v060/presentation --report studio/academic_results.json --charts
+.\.venv\Scripts\python.exe -B studio/tests/inference_check.py
+.\.venv\Scripts\python.exe -B studio/tests/demo_check.py
+```
+
+Model ve Optuna sayfaları varsayılan olarak kayıtlı akademik raporu okur. Aşağıdaki ortam değişkenleri ile raporlar değiştirilebilir.
 
 Proje Hakkında sayfasındaki Metodoloji bağlantısı [Türkçe ve İngilizce akademik özeti](METHODOLOGY.md) GitHub’da açar.
 
@@ -63,4 +82,4 @@ node --test studio/tests/geometry.test.mjs
 .\.venv\Scripts\python.exe -B studio/tests/trajectory_matrix.py
 ```
 
-Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` masaüstü ekran görüntülerini ve mobil satır detayını `.venv/studio-qa-v051/` altında kaydeder. `browser_check.py` dokuz ekranı dört çözünürlükte açar, araştırma ve kayıt akışlarını sınar ve tam sayfa görüntülerini `regression/` altında saklar. `trajectory_matrix.py` yerel olay arşiviyle 21 deney ve ayrım kombinasyonunda kayıt seçimi, oynatma, veri tablosundan yörünge bağlantısı ve segmentasyon kontrollerini çalıştırır. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham kayıt olmadan çalışan dokuz Studio sayfasını sınamak için regresyon kontrolünde `MOUSEGUARD_QA_NO_RAW=1` kullanın.
+Tarayıcı kontrolleri Playwright ve Chrome gerektirir. `portal_check.py` masaüstü ekran görüntülerini ve mobil satır detayını `.venv/studio-qa-v060/` altında kaydeder. `browser_check.py` araştırma ve kayıt akışlarını dört çözünürlükte sınar ve görüntüleri `regression/` altında saklar. `trajectory_matrix.py` yerel olay arşiviyle 21 deney ve ayrım kombinasyonunda kayıt seçimi, oynatma, veri tablosundan yörünge bağlantısı ve segmentasyon kontrollerini çalıştırır. Varsayılan adresi ve çıktı dizinlerini `MOUSEGUARD_TEST_URL` ve `MOUSEGUARD_QA_DIR` ile değiştirebilirsiniz. Ham katalog olmadan araştırma ekranlarını sınamak için `MOUSEGUARD_QA_NO_RAW=1` kullanın.

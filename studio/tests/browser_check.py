@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv("MOUSEGUARD_TEST_URL", "http://127.0.0.1:8502")
-OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v051/regression"))
+OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v060/regression"))
 PAGES = {
     "overview": ("Genel Bakış", "Overview"),
     "datasets": ("Veri Setleri", "Datasets"),
@@ -228,10 +228,10 @@ def interactions(page, sent):
     expect(live.get_by_role("status")).to_have_text("Four targets completed.")
     route(page, "models")
     expect(
-        page.get_by_text("Henüz doğrulanmış deney sonucu yok.", exact=False)
+        page.get_by_role("button", name="Gradient Boosting", exact=True)
     ).to_be_visible()
     route(page, "optimization")
-    expect(page.get_by_text("Henüz Optuna sonucu yok.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Optuna 5.1.0", exact=False)).to_be_visible()
     return stats
 
 
