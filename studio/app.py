@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import replace
+from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +19,14 @@ from design import (
     experiment,
     feature_table,
     split_control,
+)
+from inference import (
+    WINDOW_MS,
+    InsufficientMovement,
+    ModelUnavailable,
+    academic_root,
+    capture_features,
+    predict,
 )
 from interface import (
     PAGES,
@@ -625,19 +634,70 @@ def metric_name(ui, key):
     )
 
 
+def model_figures(ui):
+    figures = (
+        (
+            "Learningcurve.png",
+            ui.t(
+                "Aşamalı Macro F1 · eğitim ve doğrulama",
+                "Staged Macro F1 · train and validation",
+            ),
+        ),
+        (
+            "Loss.png",
+            ui.t("Log loss · eğitim ve doğrulama", "Log loss · train and validation"),
+        ),
+        (
+            "featureImportance.png",
+            ui.t(
+                "Özellik önemi · eğitilmiş model",
+                "Impurity-based importance · fitted model",
+            ),
+        ),
+        (
+            "permutationImportance.png",
+            ui.t(
+                "Permütasyon önemi · doğrulama Macro F1",
+                "Permutation importance · validation Macro F1",
+            ),
+        ),
+    )
+    for filename, caption in figures:
+        path = academic_root() / "outputs" / filename
+        if path.is_file():
+            st.image(str(path), caption=caption)
+        else:
+            st.markdown(
+                f"[{caption}](https://github.com/edakarakocc/MouseGuardML/blob/"
+                f"b1e784c8289bc0ee88261e81757afdcf97b6800c/outputs/{filename})"
+            )
+
+
 def model_page(ui):
     heading(ui.name(PAGES, "models"), "", compact=True)
     runs = with_fallback(
         lambda: read_results("MOUSEGUARD_MODEL_RESULTS", "runs"), ui, warn=True
     )
     if runs:
-        variant = experiment(ui, "model-variant", default=data.FULL)
-        split = split_control(ui, "model-split", default="test")
+        chosen_dataset = "v5_window_15s"
+        defaults = next(
+            (
+                row
+                for row in runs
+                if row["dataset"] == chosen_dataset and row["split"] == "validation"
+            ),
+            runs[0],
+        )
+        variant = experiment(ui, "model-variant", default=defaults["dataset"])
+        split = split_control(ui, "model-split", default=defaults["split"])
+        recorded_algorithms = [
+            name for name in ALGORITHMS if any(row["algorithm"] == name for row in runs)
+        ]
         algorithms = (
             st.segmented_control(
                 ui.t("Algoritmalar", "Algorithms"),
-                ALGORITHMS,
-                default=list(ALGORITHMS),
+                recorded_algorithms,
+                default=recorded_algorithms,
                 selection_mode="multi",
             )
             or []
@@ -696,6 +756,8 @@ def model_page(ui):
                 )
             )
             plot(chart, ui)
+        with st.expander(ui.t("Özgün model grafikleri", "Original model figures")):
+            model_figures(ui)
         matrices = {
             r["algorithm"]: r["confusion"] for r in selected if r.get("confusion")
         }
@@ -781,6 +843,21 @@ def optimization(ui):
         ),
     )
     study = studies[index]
+    if method := study.get("method"):
+        st.caption(
+            f"{method} · {len(study['trials'])} {ui.t('deneme', 'trials')} · Validation Macro F1"
+        )
+    if space := study.get("search_space"):
+        with st.expander(ui.t("Arama uzayı", "Search space")):
+            text_table(
+                pd.DataFrame(
+                    [
+                        (key, f"{bounds[0]} – {bounds[1]}")
+                        for key, bounds in space.items()
+                    ],
+                    columns=[ui.t("Parametre", "Parameter"), ui.t("Aralık", "Range")],
+                )
+            )
     trials = sorted(study["trials"], key=lambda r: r["number"])
     select_best = max if study["direction"] == "maximize" else min
     best = select_best(trials, key=lambda r: r["value"])
@@ -834,15 +911,114 @@ def optimization(ui):
         text_table(pd.DataFrame(comparisons))
 
 
+def live_demo(ui):
+    heading(
+        ui.t("İnsan mısın, bot mu?", "Human or bot?"),
+        ui.t(
+            "15 saniye boyunca fareyle hedefleri takip et. Test yalnızca bu alanın içindeki fare hareketlerini kullanır.",
+            "Follow the targets with your mouse for 15 seconds. The test only uses mouse movement inside this area.",
+        ),
+        compact=True,
+    )
+    slot = "product-demo"
+    result_key = "product-demo-result"
+
+    def changed():
+        payload = st.session_state.get(slot)
+        st.session_state.pop(result_key, None)
+        if not isinstance(payload, dict) or payload.get("action") != "predict":
+            return
+        try:
+            features = capture_features(payload.get("points"))
+            values = features.iloc[0].to_dict()
+            label, probabilities = predict(values)
+        except InsufficientMovement:
+            st.session_state[result_key] = ("insufficient",)
+        except ModelUnavailable as error:
+            LOGGER.warning("Live inference is unavailable: %s", error)
+            st.session_state[result_key] = ("unavailable",)
+        except (ValueError, TypeError, OverflowError):
+            LOGGER.warning("Invalid live feature window", exc_info=True)
+            st.session_state[result_key] = ("invalid",)
+        else:
+            st.session_state[result_key] = ("result", label, probabilities, values)
+
+    canvas(
+        view="demo",
+        key=slot,
+        on_change=changed,
+        identity=f"demo/{ui.lang}",
+        dark=ui.dark,
+        lang=ui.lang,
+        windowMs=WINDOW_MS,
+    )
+    result = st.session_state.get(result_key)
+    if result:
+        status, *details = result
+        if status == "result":
+            label, probabilities, values = details
+            st.subheader(
+                ui.t("Model tahmini", "Model prediction") + " · " + ui.label(label)
+            )
+            levels = []
+            for name, value in probabilities.items():
+                label_text = escape(ui.label(name))
+                percentage = (
+                    "&lt;0.01%"
+                    if value < 0.00005
+                    else "&gt;99.99%"
+                    if value >= 0.99995
+                    else f"{value:.2%}"
+                )
+                levels.append(
+                    f"<div><dt>{label_text}</dt><dd>{percentage}"
+                    f'<meter aria-label="{label_text}" min="0" max="1" value="{value}"></meter></dd></div>'
+                )
+            st.html('<dl class="demo-probabilities">' + "".join(levels) + "</dl>")
+            with st.expander(ui.t("Sekiz hareket özelliği", "Eight movement features")):
+                text_table(
+                    pd.DataFrame(
+                        {
+                            ui.t("Özellik", "Feature"): [
+                                ui.feature(key) for key in values
+                            ],
+                            ui.t("Değer", "Value"): list(values.values()),
+                        }
+                    )
+                )
+        else:
+            messages = {
+                "insufficient": ui.t(
+                    "Yeterli hareket yok. En az 20 fare hareketi ve iki pozitif zaman farkı gerekiyor.",
+                    "Not enough movement. At least 20 mouse moves and two positive time differences are needed.",
+                ),
+                "invalid": ui.t(
+                    "Geçersiz kayıt. Testi yeniden başlat.",
+                    "Invalid recording. Restart the test.",
+                ),
+                "unavailable": ui.t(
+                    "Model şu anda kullanılamıyor.",
+                    "The model is currently unavailable.",
+                ),
+            }
+            st.warning(messages[status])
+    st.caption(
+        ui.t(
+            "Tarayıcı CSS pikseli kullanır. Eğitimdeki cihaz ölçeği ve kullanım ortamı doğrulanamadı. Olasılıklar model çıktısıdır. Ham hareketler kalıcı olarak saklanmaz.",
+            "The browser uses CSS pixels. Training device scale and browsing conditions could not be verified. Probabilities are model outputs. Raw movement is kept only in memory.",
+        )
+    )
+
+
 def capture(ui, source):
     live = source == "live"
     heading(ui.name(PAGES, source), "", compact=True)
     st.caption(
         ui.t(
-            "Tarayıcıda hareket kaydı · Model sonucu bekleniyor."
+            "Tarayıcıda hareket kaydı ve oynatma."
             if live
             else "Kontrollü sentetik hareket örnekleri.",
-            "Browser movement capture · Model results pending."
+            "Browser motion recording and playback."
             if live
             else "Controlled synthetic motion examples.",
         )
@@ -957,6 +1133,8 @@ def about(ui):
 
 
 def render_page(ui, page):
+    if page != "demo":
+        st.session_state.pop("product-demo-result", None)
     base = data.root()
     if page is None:
         summary = with_fallback(lambda: data.summary(base), ui)
@@ -974,10 +1152,29 @@ def render_page(ui, page):
                 (ui.t("Veri seti", "Datasets"), summary.variant.nunique()),
                 (ui.t("Hareket özelliği", "Movement features"), len(data.FEATURES)),
             ]
+        runs = (
+            with_fallback(lambda: read_results("MOUSEGUARD_MODEL_RESULTS", "runs"), ui)
+            or []
+        )
+        final = next(
+            (
+                row
+                for row in runs
+                if (
+                    row["dataset"] == "v5_window_15s"
+                    and row["split"] == "test"
+                    and row["algorithm"] == "Gradient Boosting"
+                    and "accuracy" in row["metrics"]
+                )
+            ),
+            None,
+        )
         st.html(
-            landing(ui, stats, icon) + f"<script>{HERO_SCRIPT}</script>",
+            landing(ui, stats, icon, final) + f"<script>{HERO_SCRIPT}</script>",
             unsafe_allow_javascript=True,
         )
+    elif page == "demo":
+        live_demo(ui)
     elif page in ("overview", "datasets", "trajectories", "segmentation"):
         {
             "overview": overview,

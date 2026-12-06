@@ -13,7 +13,7 @@ GROUPS = (
         ("overview", "datasets", "trajectories", "segmentation"),
     ),
     (("Makine Öğrenmesi", "Machine Learning"), ("models", "optimization")),
-    (("Test Ortamı", "Test Environment"), ("live", "lab")),
+    (("Test Ortamı", "Test Environment"), ("lab",)),
     (("Proje", "Project"), ("about",)),
 )
 
@@ -45,7 +45,7 @@ def sidebar(ui, page, pages, icon, brand):
         f'<aside class="mg-sidebar" id="mg-sidebar" aria-label="{name}">'
         f'<div class="mg-sidebar-brand">{brand}<span>{ui.t("Araştırma Stüdyosu", "Research Studio")}</span></div>'
         f'<nav aria-label="{name}">{"".join(groups)}</nav>'
-        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.5.2</span></p></aside>'
+        '<p class="mg-sidebar-version">MouseGuard ML <span>v0.6.0</span></p></aside>'
     )
 
 
@@ -62,7 +62,7 @@ def person_links(ui, handle, portfolio):
     )
 
 
-def landing(ui, stats, icon):
+def landing(ui, stats, icon, test_run=None):
     blocks = (
         (
             "trajectories",
@@ -85,12 +85,12 @@ def landing(ui, stats, icon):
             ui.t("Veri setlerini aç", "Browse datasets"),
         ),
         (
-            "live",
+            "demo",
             "input",
             ui.t("Canlı insan ve bot tespiti", "Live human and bot detection"),
             ui.t(
-                "Fare hareketinizi test alanında kaydedip oynatın. Sınıflandırma için doğrulanmış bir model bekleniyor.",
-                "Capture and replay mouse movement in the test area. Classification awaits a verified model.",
+                "15 saniyelik fare hareketini kaydedip modelin sınıf olasılıklarını inceleyin.",
+                "Record 15 seconds of mouse movement and explore the model’s class probabilities.",
             ),
             ui.t("Canlı demoyu aç", "Try the live demo"),
         ),
@@ -108,6 +108,16 @@ def landing(ui, stats, icon):
     numbers = "".join(
         f"<div><dt>{label}</dt><dd>{ui.n(value)}</dd></div>" for label, value in stats
     )
+    evidence = ""
+    if test_run:
+        accuracy = f"{test_run['metrics']['accuracy']:.2%}"
+        if ui.lang == "tr":
+            accuracy = "%" + accuracy[:-1].replace(".", ",")
+        evidence = (
+            f'<p class="mg-model-summary"><strong>{escape(test_run["algorithm"])}</strong>'
+            f"<span>{ui.t('15 saniyelik pencere', '15-second window')}</span>"
+            f"<span>{ui.t('Test doğruluğu', 'Held-out accuracy')} <strong>{accuracy}</strong></span></p>"
+        )
     signatures = "".join(
         f'<div class="mg-signature">{wordmark(handle)}<span class="mg-signature-name">{name}</span>'
         f'<div class="developer-links" aria-label="{name}">{person_links(ui, handle, portfolio)}</div></div>'
@@ -133,13 +143,14 @@ def landing(ui, stats, icon):
         )
     }</p>
           <div class="mg-ctas">
-            <a class="mg-button mg-primary" href="{address(ui, "overview")}">{
-        ui.t("Stüdyoyu keşfet", "Explore the studio")
+            <a class="mg-button mg-primary" href="{address(ui, "demo")}">{
+        ui.t("Modeli dene", "Try the model")
+    }{icon("play")}</a>
+            <a class="mg-button mg-secondary" href="{address(ui, "overview")}">{
+        ui.t("Araştırmayı keşfet", "Explore the research")
     }{icon("arrow")}</a>
-            <a class="mg-button mg-secondary" href="{address(ui, "live")}">{
-        icon("play")
-    }{ui.t("Canlı demo", "Live demo")}</a>
           </div>
+          {evidence}
         </div>
         <figure class="mg-specimen">
           <figcaption><span>{icon("trajectories")}{

@@ -7,7 +7,8 @@ from pathlib import Path
 
 from research import CLASSES, VARIANTS
 
-ALGORITHMS = ("Random Forest", "Decision Tree", "Logistic Regression", "SVM", "KNN")
+ALGORITHMS = ("Random Forest", "SVM", "KNN", "Gradient Boosting")
+REPORT_PATH = Path(__file__).resolve().with_name("academic_results.json")
 METRICS = {
     "accuracy": "Accuracy",
     "macro_f1": "Macro F1",
@@ -101,7 +102,7 @@ def study_row(row):
 
 
 def read_results(variable, key):
-    source = os.getenv(variable)
+    source = os.getenv(variable, str(REPORT_PATH))
     if not source:
         return []
     with Path(source).open(encoding="utf-8") as stream:

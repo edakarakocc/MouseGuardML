@@ -29,6 +29,12 @@
 .mg-top-inner,.mg-top-start,.stApp .research-actions { display:flex; align-items:center; }
 .mg-top-inner { justify-content:space-between; gap:18px; }
 .mg-top-start { gap:14px; overflow:hidden; min-width:0; }
+.mg-product-nav { display:flex; align-items:center; gap:14px; flex-shrink:0; }
+.stApp .mg-product-nav a { color:var(--muted); font-size:.8rem; text-decoration:none; white-space:nowrap; }
+.stApp .mg-product-nav a:is(:hover,[aria-current]) { color:var(--ink); }
+.stApp .mg-product-nav a[aria-current] { text-decoration:underline; text-underline-offset:5px; text-decoration-color:var(--brand-label); }
+.stApp .mg-model-summary { display:flex; flex-wrap:wrap; gap:4px 13px; margin:13px 0 0; color:var(--muted); font-size:.76rem; }
+.stApp:has(.research-top[data-section="demo"]) .stMainBlockContainer.block-container { max-width:992px; }
 .stApp a.research-brand { display:inline-flex; align-items:center; gap:9px; flex:none; color:var(--ink); text-decoration:none; }
 .stApp .research-brand strong { white-space:nowrap; font-size:1.04rem; font-weight:800; letter-spacing:-.028em; }
 .stApp .research-brand b { color:var(--brand-label); }
@@ -48,7 +54,7 @@
   font:750 .87rem/1.35 Manrope,Inter,sans-serif; white-space:nowrap;
   text-decoration:none; transition:background .18s,border-color .18s,transform .18s;
 }
-.stApp .mg-ctas .mg-button:hover,.stApp .mg-enter:hover { transform:translateY(-1px); }
+.stApp .mg-ctas .mg-button:hover { transform:translateY(-1px); }
 .stApp .mg-primary { background:#8B2345; color:#fff; border-color:#A03455; }
 .stApp .mg-primary:hover { background:#A02F53; border-color:#AF3C60; }
 .stApp .mg-secondary,.stApp .mg-tertiary { background:var(--surface); color:var(--ink); }
@@ -179,6 +185,12 @@ html[data-mg-sidebar="collapsed"] .mg-sidebar { display:none; }
   .stApp .mg-hero h1 { font-size:clamp(2.9rem,6.8vw,4.1rem); }
 }
 @media (max-width:680px) {
+  .mg-top-inner { position:relative; }
+  .mg-product-nav { position:absolute; top:100%; left:0; width:100%; justify-content:center; gap:18px;
+    min-height:36px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .stApp .stMainBlockContainer.block-container { padding-top:calc(var(--bar-height) + 49px); }
+  .stApp:has(.research-top[data-section="landing"]) .stMainBlockContainer.block-container { padding-top:calc(var(--bar-height) + 36px); }
+  .stApp .mg-sidebar { top:calc(var(--bar-height) + 36px); }
   .stApp { --gutter:18px; }
   .mg-hero { grid-template-columns:1fr; padding:38px 0 29px; gap:27px; }
   .stApp .mg-hero h1 { max-width:13ch; font-size:clamp(2.7rem,10.8vw,4.4rem); }
@@ -186,7 +198,7 @@ html[data-mg-sidebar="collapsed"] .mg-sidebar { display:none; }
   .stApp .mg-kicker { margin-bottom:15px; }
   .mg-ctas { margin-top:18px; }
   .mg-hero-canvas { height:clamp(180px,57vw,251px); }
-  .stApp .mg-github span:not(.mg-icon),.stApp .mg-enter .mg-icon,.mg-crumb > span { display:none; }
+  .stApp .mg-github span:not(.mg-icon),.mg-crumb > span { display:none; }
   .stApp .research-actions { gap:1px; }
   .stApp .research-actions .mg-icon-button,.stApp .research-actions .mg-button { min-height:39px; }
   .stApp a.research-brand { gap:5px; }

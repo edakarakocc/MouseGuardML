@@ -111,7 +111,8 @@ def shell():
         params.get("theme") != "light",
     )
     choices = tuple(PAGES)
-    page = requested if requested in choices or requested is None else "overview"
+    page = requested if requested in (*choices, "demo", None) else "overview"
+    studio = page in PAGES
     mode = "dark" if ui.dark else "light"
     lang_button = ui.t("EN", "TR")
     mode_button = "light" if ui.dark else "dark"
@@ -138,38 +139,46 @@ def shell():
     menu = (
         f'<button type="button" class="mg-icon-button mg-menu-control" aria-controls="mg-sidebar" '
         f'aria-expanded="false" aria-label="{collapse_label}" title="{collapse_label}">{icon("menu")}</button>'
-        if page
+        if studio
         else ""
     )
     context = (
         f'<span class="mg-crumb"><span>{ui.t("Stüdyo", "Studio")}</span><span aria-hidden="true">/</span>{ui.name(PAGES, page)}</span>'
-        if page
+        if studio
         else brand
     )
-    action = (
-        f'<a class="mg-button mg-primary mg-enter" href="{address(ui, "overview")}">'
-        f"{ui.t('Stüdyoya giriş', 'Enter studio')}{icon('arrow')}</a>"
-        if page is None
-        else ""
+    product = (
+        (None, ui.t("Ana Sayfa", "Home")),
+        ("demo", ui.t("Canlı Demo", "Live Demo")),
+        ("overview", ui.t("Araştırma Stüdyosu", "Research Studio")),
     )
-    section = "landing" if page is None else "studio"
+    section = "studio" if studio else ("demo" if page == "demo" else "landing")
+    current = "overview" if studio else page
+    destinations = "".join(
+        f'<a href="{address(ui, key)}"'
+        + (' aria-current="true"' if current == key else "")
+        + f">{label}</a>"
+        for key, label in product
+    )
     content = (
         f'<header class="research-top" data-mode="{mode}" data-language="{ui.lang}" '
         f'data-section="{section}" data-favicon="{asset("favicon.svg")}">'
-        f'<div class="mg-top-inner"><div class="mg-top-start">{menu}{context}</div><nav class="research-actions" '
+        f'<div class="mg-top-inner"><div class="mg-top-start">{menu}{context}</div>'
+        f'<nav class="mg-product-nav" aria-label="{ui.t("Ana bölümler", "Main sections")}">{destinations}</nav>'
+        f'<nav class="research-actions" '
         f'aria-label="{ui.t("Uygulama seçenekleri", "App controls")}">'
         f'<a class="mg-icon-button mg-language" href="{address(ui, page, lang=lang_button.lower())}" '
         f'aria-label="{ui.t("İngilizce", "Türkçe")}">{lang_button}</a>'
         f'<a class="mg-icon-button mg-theme" href="{address(ui, page, theme=mode_button)}" aria-label="{theme_label}" title="{theme_label}">'
         f"{icon('sun' if ui.dark else 'moon')}</a>"
         f'<a class="mg-github" href="{REPO_URL}" target="_blank" rel="noopener noreferrer" aria-label="GitHub">{icon("github")}<span>GitHub</span></a>'
-        f"{action}</nav></div></header>"
+        "</nav></div></header>"
     )
-    if page:
+    if studio:
         content += sidebar(ui, page, PAGES, icon, brand)
     st.html(content + f"<script>{SHORTCUTS}</script>", unsafe_allow_javascript=True)
 
-    if page:
+    if studio:
         if st.session_state.get("nav_page") != page:
             st.session_state.nav_page = page
         with st.container(key="research-nav"):

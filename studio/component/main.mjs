@@ -2,6 +2,7 @@ import {mountCapture, mountLab} from "./capture.mjs";
 import {mountPlayer} from "./player.mjs";
 import {setLanguage, t} from "./i18n.mjs";
 import {mountTable} from "./table.mjs";
+import {mountDemo} from "./demo.mjs";
 
 const app = document.getElementById("app");
 let view = null;
@@ -26,6 +27,7 @@ window.addEventListener("message", event => {
     view?.stop();
     if (args.view === "live") view = mountCapture(app, value);
     else if (args.view === "lab") view = mountLab(app, value);
+    else if (args.view === "demo") view = mountDemo(app, args, value);
     else if (args.view === "table") view = mountTable(app, args, value);
     else view = mountPlayer(app, args.traces, {
       compact: args.compact, startFull: true,
