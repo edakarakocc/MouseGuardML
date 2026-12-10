@@ -162,6 +162,7 @@ class AppSmokeTests(unittest.TestCase):
                     "MOUSEGUARD_RESEARCH_DIR": directory,
                 },
             ),
+            patch("trajectory_source.configured_package", return_value=None),
         ):
             app = AppTest.from_file("studio/app.py", default_timeout=15)
             app.query_params["page"] = "overview"

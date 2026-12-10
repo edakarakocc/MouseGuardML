@@ -9,9 +9,10 @@ from unittest.mock import patch
 import pandas as pd
 
 import research as data
-from demo_archive import BOT_LABELS, archive_rows, select_index, verify_case
+from demo_archive import BOT_LABELS, select_index, verify_case
 from demo_ui import ARCHIVE, PREVIOUS, RESULT, SLOT, handle_event
 from inference import predict
+from trajectory_source import open_group
 
 
 class ArchiveSelectionTests(unittest.TestCase):
@@ -24,9 +25,12 @@ class ArchiveSelectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_index(rows, "human", previous=None)
 
-    def test_archive_availability_requires_the_local_events(self):
-        with tempfile.TemporaryDirectory() as directory:
-            self.assertIsNone(archive_rows(Path(directory)))
+    def test_unconfigured_archive_requires_the_local_events(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("trajectory_source.configured_package", return_value=None),
+        ):
+            self.assertIsNone(open_group(Path(directory), data.MODEL_VARIANT, "test"))
 
 
 @unittest.skipUnless(
@@ -35,15 +39,16 @@ class ArchiveSelectionTests(unittest.TestCase):
 class ArchiveInferenceTests(unittest.TestCase):
     def setUp(self):
         self.base = data.root()
-        self.rows = archive_rows(self.base)
-        self.assertIsNotNone(self.rows)
+        self.group = open_group(self.base, data.MODEL_VARIANT, "test")
+        self.assertIsNotNone(self.group)
+        self.rows = self.group.rows
 
     def test_all_bot_windows_match_the_held_out_csv_and_keep_errors(self):
         rows = self.rows[self.rows.label.isin(BOT_LABELS)]
         self.assertEqual(Counter(rows.label), {"moderate_bot": 95, "advanced_bot": 276})
         mismatches = []
         for row in rows.itertuples():
-            points, values = verify_case(self.base, row)
+            points, values = verify_case(self.group, row.Index)
             self.assertEqual(len(points), row.moves)
             decision, probabilities = predict(values)
             self.assertAlmostEqual(sum(probabilities.values()), 1.0)
@@ -59,13 +64,13 @@ class ArchiveInferenceTests(unittest.TestCase):
             SLOT: {"action": "start_archive", "mode": "moderate_bot", "request": token}
         }
         with patch("demo_archive.choice", return_value=203) as choose:
-            handle_event(state, self.base, self.rows)
+            handle_event(state, self.group)
         self.assertIn(203, choose.call_args.args[0])
         self.assertEqual(state[PREVIOUS]["moderate_bot"], 203)
         self.assertNotIn(RESULT, state)
 
         state[SLOT] = {"action": "finish_archive", "request": "b" * 32}
-        handle_event(state, self.base, self.rows)
+        handle_event(state, self.group)
         self.assertIn(ARCHIVE, state)
         self.assertNotIn(RESULT, state)
 
@@ -75,7 +80,7 @@ class ArchiveInferenceTests(unittest.TestCase):
             "points": [],
             "mode": "advanced_bot",
         }
-        handle_event(state, self.base, self.rows)
+        handle_event(state, self.group)
         self.assertNotIn(ARCHIVE, state)
         status, prediction, probabilities, features, actual = state[RESULT]
         self.assertEqual(

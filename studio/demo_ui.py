@@ -7,7 +7,7 @@ import streamlit as st
 
 import research as data
 from components import canvas
-from demo_archive import BOT_LABELS, archive_rows, select_index, verify_case
+from demo_archive import BOT_LABELS, SPLIT, select_index, verify_case
 from inference import (
     WINDOW_MS,
     InsufficientMovement,
@@ -16,6 +16,7 @@ from inference import (
     predict,
 )
 from interface import font_css, heading
+from trajectory_source import open_group
 
 LOGGER = logging.getLogger("mouseguard.studio")
 SLOT = "product-demo"
@@ -40,7 +41,7 @@ def classify(state, values, expected=None):
         state[RESULT] = ("result", label, probabilities, values, expected)
 
 
-def handle_event(state, base, rows):
+def handle_event(state, group):
     payload = state.get(SLOT)
     if not isinstance(payload, dict):
         return
@@ -64,11 +65,11 @@ def handle_event(state, base, rows):
         ):
             return
         try:
-            if rows is None:
+            if group is None:
                 raise ValueError("Archive link unavailable")
             previous = state.get(PREVIOUS, {})
-            index = select_index(rows, label, previous.get(label))
-            points, values = verify_case(base, rows.loc[index])
+            index = select_index(group.rows, label, previous.get(label))
+            points, values = verify_case(group, index)
         except DATA_ERRORS:
             LOGGER.warning("Archive demo window could not be verified", exc_info=True)
             state[ARCHIVE] = (request, label, None, None)
@@ -161,12 +162,14 @@ def live_demo(ui, base):
         compact=True,
     )
     try:
-        rows = archive_rows(base)
+        group = open_group(base, data.MODEL_VARIANT, SPLIT, prefer_package=True)
     except DATA_ERRORS:
         LOGGER.warning("Archive demo manifest could not be verified", exc_info=True)
-        rows = None
+        group = None
     available = [
-        label for label in BOT_LABELS if rows is not None and rows.label.eq(label).any()
+        label
+        for label in BOT_LABELS
+        if group is not None and group.rows.label.eq(label).any()
     ]
     pending = st.session_state.get(ARCHIVE)
     playback = {"request": pending[0], "points": pending[2]} if pending else None
@@ -175,7 +178,7 @@ def live_demo(ui, base):
         canvas(
             view="demo",
             key=SLOT,
-            on_change=lambda: handle_event(st.session_state, base, rows),
+            on_change=lambda: handle_event(st.session_state, group),
             identity=f"demo/{ui.lang}",
             dark=ui.dark,
             lang=ui.lang,

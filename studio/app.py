@@ -14,6 +14,7 @@ from design import experiment, split_control
 from interface import PAGES, asset, font_css, heading, icon, note, people, shell
 from portal import landing
 from results import read_results
+from trajectory_source import open_group
 
 HERE = Path(__file__).resolve().parent
 HERO_SCRIPT = (HERE / "hero.js").read_text(encoding="utf-8")
@@ -26,8 +27,8 @@ PREVIEW_ROWS = {"human": 666, "moderate_bot": 276, "advanced_bot": 469}
 def absent_trajectory(ui):
     note(
         ui.t(
-            "Olay dosyaları veya doğrulanmış segment bağlantıları bulunamadı. Yörüngeleri açmak için araştırma arşivini bağlayın.",
-            "Event files or verified segment links are unavailable. Connect the research archive to view trajectories.",
+            "Olay dosyaları veya doğrulanmış segment bağlantıları bulunamadı. Arşivi veya doğrulanmış yörünge paketini bağlayın.",
+            "Event files or verified segment links are unavailable. Connect the research archive or the verified trajectory package.",
         )
     )
 
@@ -74,20 +75,16 @@ def trajectories(ui, base):
     with st.container(key="experiment-controls", horizontal=True):
         variant = experiment(ui, "trace-variant", default=data.MODEL_VARIANT)
         split = split_control(ui, "trace-split", default="test")
-        available = (base / "datasets/events").is_dir()
-        rows = (
-            with_fallback(lambda: data.linked(base, variant, split), ui)
-            if available
-            else None
-        )
+        group = with_fallback(lambda: open_group(base, variant, split), ui)
         randomize = st.button(
-            ui.t("Rastgele örnek", "Random sample"), disabled=rows is None or rows.empty
+            ui.t("Rastgele örnek", "Random sample"), disabled=group is None
         )
-    if rows is None or rows.empty:
+    if group is None:
         absent_trajectory(ui)
         return
 
     slot = "trajectory-workbench"
+    rows = group.rows
     options = {
         label: rows.index[rows.label.eq(label)].tolist() for label in data.CLASSES
     }
@@ -109,9 +106,7 @@ def trajectories(ui, base):
             current = choice([index for index in candidates if index != current])
             st.session_state[key] = current
         trace = with_fallback(
-            lambda current=current, label=label: data.trace_for(
-                base, rows.loc[current], ui.label(label), variant=variant
-            ),
+            lambda current=current, label=label: group.trace(current, ui.label(label)),
             ui,
             warn=True,
         )
@@ -152,7 +147,7 @@ def trajectories(ui, base):
         fonts=font_css(),
         on_change=changed,
     )
-    trajectory_features(ui, data.features(base, variant, split)[0], selected)
+    trajectory_features(ui, group.features, selected)
 
 
 def about(ui):
@@ -206,7 +201,7 @@ def about(ui):
     st.html(f"""
         <section class="project-identity">
           <span class="research-mark" aria-hidden="true"></span>
-          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus} · v0.7.1</small>
+          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus} · v0.8.0</small>
         </section>
         <ol class="project-workflow" aria-label="{workflow_label}">{workflow}</ol>
         <ul class="project-tech" aria-label="{tech_label}">{"".join(technologies)}</ul>

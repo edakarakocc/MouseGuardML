@@ -62,6 +62,8 @@ def check_trajectory(page, experiment, split):
     for label in CLASSES:
         select = trace_panel(player, label)
         expect(select).to_be_visible()
+        if os.getenv("MOUSEGUARD_QA_PACKAGE"):
+            expect(select.locator("option")).to_have_count(5)
         selected = select.input_value()
         other = next(
             value
