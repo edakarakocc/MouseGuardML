@@ -1,3 +1,5 @@
+import {locale, secondsUnit} from "./i18n.mjs";
+
 // Display computations only. These values do not enter the academic ML pipeline.
 export const palette = ["#3274f1", "#15bfe0", "#23ae71", "#e4c227", "#f0832f", "#e24156"];
 
@@ -41,7 +43,8 @@ export function cursorAt(points, time, index = lastAt(points, time)) {
 
 export function prepare(trace) {
   const {points, clicks} = trace;
-  const origin = Math.min(points[0]?.[2] ?? Infinity, clicks[0]?.[2] ?? Infinity);
+  const origin = Number.isFinite(trace.windowMs) ? 0
+    : Math.min(points[0]?.[2] ?? Infinity, clicks[0]?.[2] ?? Infinity);
   const shift = events => events.map(([x, y, t, ...rest]) => [x, y, t - origin, ...rest]);
   const shifted = shift(points);
   const shiftedClicks = shift(clicks);
@@ -57,7 +60,7 @@ export function prepare(trace) {
       bounds[3] = Math.max(bounds[3], y);
     }
   }
-  const duration = Math.max(shifted.at(-1)?.[2] ?? 0, shiftedClicks.at(-1)?.[2] ?? 0);
+  const duration = Math.max(trace.windowMs ?? 0, shifted.at(-1)?.[2] ?? 0, shiftedClicks.at(-1)?.[2] ?? 0);
   return {
     ...trace, points: shifted, clicks: shiftedClicks, rates, duration, peaks,
     bounds: Number.isFinite(bounds[0]) ? bounds : [0, 0, 1, 1],
@@ -66,9 +69,9 @@ export function prepare(trace) {
 }
 
 export function formatTime(ticks, trace) {
-  if (!trace.ticksPerSecond) return `${Math.round(ticks).toLocaleString("tr-TR")} ${trace.unit}`;
+  if (!trace.ticksPerSecond) return `${Math.round(ticks).toLocaleString(locale())} ${trace.unit}`;
   const seconds = ticks / trace.ticksPerSecond;
-  if (seconds < 60) return `${seconds.toLocaleString("tr-TR", {maximumFractionDigits: 2})} sn`;
+  if (seconds < 60) return `${seconds.toLocaleString(locale(), {maximumFractionDigits: 2})} ${secondsUnit()}`;
   return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
 }
 
@@ -81,14 +84,4 @@ export function groupScale(traces) {
 
 export function clockStep(seconds, elapsedMilliseconds, multiplier, duration) {
   return Math.min(duration, seconds + Math.max(0, elapsedMilliseconds) * multiplier / 1000);
-}
-
-export function localFixture(kind) {
-  const line = Array.from({length: 61}, (_, i) => [70 + 7 * i, 210 - 2 * i, 20 * i]);
-  const route = [[70, 190, 0], [120, 126, 170], [192, 100, 370], [280, 145, 690],
-                 [355, 220, 915], [420, 210, 1250], [490, 90, 1760]];
-  const point = [490, 90, 0];
-  if (kind === "click") return {points: [], clicks: [[...point, "left"]]};
-  if (kind === "line") return {points: line, clicks: [[...line.at(-1), "left"]]};
-  return {points: route, clicks: [[...route[3], "right"], [...route.at(-1), "left"]]};
 }

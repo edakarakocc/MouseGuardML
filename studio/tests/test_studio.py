@@ -153,17 +153,41 @@ class ModelTests(unittest.TestCase):
 
 class AppSmokeTests(unittest.TestCase):
     def test_features_only_startup_without_phase1(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with patch.dict("os.environ", {"MOUSEGUARD_DATA_DIR": directory}):
-                app = AppTest.from_file("studio/app.py", default_timeout=15).run()
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(
+                "os.environ",
+                {
+                    "MOUSEGUARD_DATA_DIR": directory,
+                    "MOUSEGUARD_RESEARCH_DIR": directory,
+                },
+            ),
+            patch("trajectory_source.configured_package", return_value=None),
+        ):
+            app = AppTest.from_file("studio/app.py", default_timeout=15)
+            app.query_params["page"] = "overview"
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertTrue(
+                any("Olay dosyaları" in node.body for node in app.get("html"))
+            )
+            self.assertEqual(app.query_params["page"], ["trajectories"])
+            app.query_params["page"] = "trajectories"
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertTrue(
+                any("Olay dosyaları" in node.body for node in app.get("html"))
+            )
+
+    def test_default_route_is_the_bilingual_landing_page(self):
+        for lang, title in (
+            ("tr", "Her hareketin bir karakteri vardır."),
+            ("en", "Every movement has a character."),
+        ):
+            with self.subTest(lang=lang):
+                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app.query_params["lang"] = lang
+                app.run()
                 self.assertFalse(app.exception)
-                self.assertTrue(any("0/150" in node.body for node in app.get("html")))
-                app.sidebar.radio[0].set_value("Trajectory Explorer").run()
-                self.assertFalse(app.exception)
-                self.assertTrue(
-                    any(
-                        "Ham Faz 1 verisi kullanılamıyor" in node.body
-                        for node in app.get("html")
-                    )
-                )
-                self.assertEqual(app.button[0].label, "Canlı fare kaydı başlat")
+                self.assertFalse(app.radio)
+                self.assertTrue(any(title in node.body for node in app.get("html")))

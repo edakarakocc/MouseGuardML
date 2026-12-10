@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {clockStep, color, cursorAt, formatTime, groupScale, lastAt, localFixture, prepare, rate}
+import {clockStep, color, cursorAt, formatTime, groupScale, lastAt, prepare, rate}
   from "../component/geometry.mjs";
 
 const trace = {points: [[0, 0, 10], [3, 4, 20], [3, 4, 20], [11, 4, 30]],
@@ -35,12 +35,18 @@ test("axes only share a scale for compatible units", () => {
   assert.deepEqual(groupScale([a, c]), [.8, 4]);
 });
 
-test("controlled local scenarios include click-only and right-click displays", () => {
-  assert.equal(localFixture("click").points.length, 0);
-  assert.equal(localFixture("click").clicks.length, 1);
-  assert.equal(localFixture("line").points.length, 61);
-  assert.equal(localFixture("route").clicks[0][3], "right");
-  const clickOnly = prepare({...localFixture("click"), unit: "ms", ticksPerSecond: 1000});
+test("research windows preserve the full clock including leading silence", () => {
+  const view = prepare({...trace, windowMs: 15_000});
+  assert.deepEqual(view.points, trace.points);
+  assert.deepEqual(view.clicks, trace.clicks);
+  assert.deepEqual(view.rates, [null, 0.5, null, 0.8]);
+  assert.equal(view.duration, 15_000);
+  assert.equal(cursorAt(view.points, 5), null);
+});
+
+test("click-only records keep their original button and bounds", () => {
+  const clickOnly = prepare({...trace, points: [], clicks: [[490, 90, 0, "right"]]});
+  assert.deepEqual(clickOnly.clicks, [[490, 90, 0, "right"]]);
   assert.equal(clickOnly.duration, 0);
   assert.deepEqual(clickOnly.bounds, [490, 90, 490, 90]);
 });
