@@ -28,6 +28,7 @@ ATTRIBUTION = (
 )
 ADAPTATION = "Stratified sample of original event windows with relative millisecond timestamps and source identifiers omitted."
 DEFAULT_PATH = data.ROOT / "studio/trajectory_data/mouseguard-sample.zip"
+BUNDLED_SHA256 = "c7f9acee368027a57269c0474ff31f24327539d2a82baa580bdf0dd9d9a10312"
 GROUPS = tuple(
     f"{variant}/{split}.json" for variant in data.VARIANTS for split in data.SPLITS
 )
@@ -98,10 +99,13 @@ def configured_package():
         source = data.ROOT / source
     if not path and not source.is_file():
         return None
+    bundled = source.resolve() == DEFAULT_PATH.resolve()
     info = source.stat()
     payload = local_bytes(source, info.st_mtime_ns, info.st_size)
-    if expected and digest(payload) != expected:
-        raise ValueError("Local trajectory package SHA-256 mismatch")
+    if bundled or expected:
+        actual = digest(payload)
+        if (bundled and actual != BUNDLED_SHA256) or (expected and actual != expected):
+            raise ValueError("Local trajectory package SHA-256 mismatch")
     return payload
 
 

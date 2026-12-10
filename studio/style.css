@@ -77,7 +77,7 @@
 }
 .stApp [data-testid="stButtonGroup"] button p { color:inherit; }
 .stApp [data-testid="stButtonGroup"] button:hover { border-color:var(--accent); }
-.stApp [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] {
+.stApp [data-testid="stButtonGroup"] button[aria-checked="true"] {
   background:var(--soft); color:var(--accent); border-color:var(--accent);
 }
 .stApp .stMainBlockContainer.block-container:has(.st-key-experiment-controls) {

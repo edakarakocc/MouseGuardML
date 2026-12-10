@@ -164,14 +164,16 @@ class AppSmokeTests(unittest.TestCase):
             ),
             patch("trajectory_source.configured_package", return_value=None),
         ):
-            app = AppTest.from_file("studio/app.py", default_timeout=15)
+            app = AppTest.from_file(
+                Path(__file__).resolve().parents[1] / "app.py", default_timeout=15
+            )
             app.query_params["page"] = "overview"
             app.run()
             self.assertFalse(app.exception)
             self.assertTrue(
                 any("Olay dosyaları" in node.body for node in app.get("html"))
             )
-            self.assertEqual(app.query_params["page"], ["trajectories"])
+            self.assertEqual(app.query_params["page"], "trajectories")
             app.query_params["page"] = "trajectories"
             app.run()
             self.assertFalse(app.exception)
@@ -185,7 +187,9 @@ class AppSmokeTests(unittest.TestCase):
             ("en", "Every movement has a character."),
         ):
             with self.subTest(lang=lang):
-                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app = AppTest.from_file(
+                    Path(__file__).resolve().parents[1] / "app.py", default_timeout=15
+                )
                 app.query_params["lang"] = lang
                 app.run()
                 self.assertFalse(app.exception)

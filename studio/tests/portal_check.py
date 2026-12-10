@@ -107,7 +107,7 @@ def developer_links(page, key, lang):
             )
         ).to_have_attribute(
             "href",
-            f"https://github.com/edakarakocc/MouseGuardML/blob/feat/streamlit-studio/studio/METHODOLOGY.md#{lang}",
+            f"https://github.com/edakarakocc/MouseGuardML/blob/main/studio/METHODOLOGY.md#{lang}",
         )
         expect(
             page.get_by_role(

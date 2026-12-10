@@ -201,7 +201,7 @@ def about(ui):
     st.html(f"""
         <section class="project-identity">
           <span class="research-mark" aria-hidden="true"></span>
-          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus} · v0.8.0</small>
+          <h1>MouseGuard <b>ML</b></h1><p>{subtitle}</p><small>{campus} · v0.8.1</small>
         </section>
         <ol class="project-workflow" aria-label="{workflow_label}">{workflow}</ol>
         <ul class="project-tech" aria-label="{tech_label}">{"".join(technologies)}</ul>
@@ -214,7 +214,7 @@ def about(ui):
         <a href="https://doi.org/10.1145/3447815" target="_blank" rel="noopener noreferrer">{ui.t("Makale", "Paper")}</a>
         <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener noreferrer">{ui.t("Lisans", "License")}</a>
         <a href="https://github.com/edakarakocc/MouseGuardML" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/edakarakocc/MouseGuardML/blob/feat/streamlit-studio/studio/METHODOLOGY.md#{methodology_section}" target="_blank" rel="noopener noreferrer">{ui.t("Metodoloji", "Methodology")}</a>
+        <a href="https://github.com/edakarakocc/MouseGuardML/blob/main/studio/METHODOLOGY.md#{methodology_section}" target="_blank" rel="noopener noreferrer">{ui.t("Metodoloji", "Methodology")}</a>
       </nav>
     """)
 

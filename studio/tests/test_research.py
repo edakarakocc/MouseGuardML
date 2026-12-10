@@ -59,11 +59,13 @@ class ResearchTests(unittest.TestCase):
                     },
                 ),
             ):
-                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app = AppTest.from_file(
+                    Path(__file__).resolve().parents[1] / "app.py", default_timeout=15
+                )
                 app.query_params.update(page=page, lang="en", theme="light")
                 app.run()
                 self.assertFalse(app.exception)
-                self.assertEqual(app.query_params["page"], ["about"])
+                self.assertEqual(app.query_params["page"], "about")
                 self.assertTrue(
                     any(
                         node.body.count("<small>Pending</small>") == 2
@@ -147,11 +149,13 @@ class ResearchTests(unittest.TestCase):
                     "MOUSEGUARD_MODEL_REPORT": "",
                 },
             ):
-                app = AppTest.from_file("studio/app.py", default_timeout=15)
+                app = AppTest.from_file(
+                    Path(__file__).resolve().parents[1] / "app.py", default_timeout=15
+                )
                 app.query_params.update(page="about", lang="en", theme="light")
                 app.run()
                 self.assertFalse(app.exception)
-                self.assertEqual(app.query_params["page"], ["about"])
+                self.assertEqual(app.query_params["page"], "about")
                 self.assertTrue(
                     any(
                         node.body.count("<small>Ready</small>") == 4

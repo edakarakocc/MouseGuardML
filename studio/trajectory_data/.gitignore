@@ -1,2 +1,5 @@
 *
 !.gitignore
+!DATA_ATTRIBUTION.md
+!LICENSE.md
+!mouseguard-sample.zip

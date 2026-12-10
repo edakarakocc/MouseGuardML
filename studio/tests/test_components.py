@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -62,7 +63,7 @@ class ComponentTests(unittest.TestCase):
         self.assertIs(type(component.call_args.kwargs["traces"][0]["selected"]), int)
 
     def test_unexpected_page_error_has_localized_message_and_logs_exception(self):
-        app = AppTest.from_file("studio/app.py")
+        app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py")
         app.query_params["page"] = "models"
         app.query_params["lang"] = "en"
         with (

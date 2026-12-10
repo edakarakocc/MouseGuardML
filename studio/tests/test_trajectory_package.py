@@ -17,6 +17,7 @@ from inference import predict
 from trajectory_package import (
     DEFAULT_PATH,
     configured_package,
+    digest,
     package_manifest,
     package_records,
     remote_bytes,
@@ -25,6 +26,24 @@ from trajectory_source import open_group
 
 
 class PackageBoundaryTests(unittest.TestCase):
+    def test_default_package_is_detected_and_pinned_without_environment(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {}, clear=True),
+        ):
+            path = Path(directory) / "mouseguard-sample.zip"
+            approved = b"reviewed bytes"
+            with (
+                patch("trajectory_package.DEFAULT_PATH", path),
+                patch("trajectory_package.BUNDLED_SHA256", digest(approved)),
+            ):
+                self.assertIsNone(configured_package())
+                path.write_bytes(approved)
+                self.assertEqual(configured_package(), approved)
+                path.write_bytes(b"modified bytes with a different length")
+                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    configured_package()
+
     def test_bad_zip_and_untrusted_url_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "package ZIP"):
             package_manifest(b"not a ZIP file")
@@ -90,9 +109,21 @@ class PackageIntegrationTests(unittest.TestCase):
             for index in group.rows.index[group.rows.label.eq(label)]:
                 points, features = verify_case(group, index)
                 self.assertEqual(points, group.packaged[index].points)
-                self.assertEqual(
-                    predict(features), predict(group.features.loc[index].to_dict())
-                )
+                expected = predict(group.features.loc[index].to_dict())
+                state = {
+                    SLOT: {
+                        "action": "start_archive",
+                        "request": "f" * 32,
+                        "mode": label,
+                    }
+                }
+                with patch("demo_archive.choice", return_value=index) as pick:
+                    handle_event(state, group)
+                self.assertIn(index, pick.call_args.args[0])
+                self.assertEqual(state[ARCHIVE][2], points)
+                state[SLOT] = {"action": "finish_archive", "request": "f" * 32}
+                handle_event(state, group)
+                self.assertEqual(state[RESULT], ("result", *expected, features, label))
         token_a, token_b = "a" * 32, "b" * 32
         first = {
             SLOT: {"action": "start_archive", "request": token_a, "mode": BOT_LABELS[0]}

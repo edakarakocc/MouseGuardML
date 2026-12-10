@@ -25,11 +25,11 @@ OUTPUT = Path(os.getenv("MOUSEGUARD_QA_DIR", ".venv/studio-qa-v070"))
 def configure(page, experiment, split):
     for label in (experiment, split):
         control = page.locator(".st-key-experiment-controls").get_by_role(
-            "button", name=label, exact=True
+            "radio", name=label, exact=True
         )
-        if control.get_attribute("kind") != "segmented_controlActive":
+        if control.get_attribute("aria-checked") != "true":
             control.click()
-        expect(control).to_have_attribute("kind", "segmented_controlActive")
+        expect(control).to_have_attribute("aria-checked", "true")
         expect(page.get_by_test_id("stApp")).to_have_attribute(
             "data-test-script-state", "notRunning"
         )

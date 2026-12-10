@@ -2,6 +2,10 @@
 
 Web bot detection experiments using mouse movement features and machine learning.
 
+## MouseGuard ML Studio
+
+Studio runs from `studio/app.py` with Python 3.12 and `studio/requirements.txt`. The Human demo uses the trained model in the repository. Bot playback and Trajectory Analysis can use the verified 315-record package bundled in the repository under CC BY-NC-SA 2.0. The default setup needs no Streamlit Secrets. [Eda için Streamlit yayın rehberi](studio/README.md#eda-için-streamlit-community-cloud-yayını) · [Veri atfı](studio/trajectory_data/DATA_ATTRIBUTION.md) · [Veri lisansı](studio/trajectory_data/LICENSE.md)
+
 ## Project files
 
 - `01_data_exploration.ipynb` explores the data and extracts per-session movement features.
